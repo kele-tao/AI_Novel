@@ -1,206 +1,286 @@
-# AI小说家 - 智能内容生成系统
+# AI 小说家
 
-[![Python 3.7+](https://img.shields.io/badge/python-3.7+-blue.svg)](https://www.python.org/downloads/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://opensource.org/licenses/MIT)
-[![Version](https://img.shields.io/badge/version-1.0.0-orange.svg)](VERSION)
+> 一个和 LLM 协作写小说/课程的工作台。带"指挥台"实时看着 AI 落笔，能暂停、重写单章、中途改世界观。
 
-## 项目简介
+![Python](https://img.shields.io/badge/python-3.8%2B-blue.svg)
+![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)
+![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey.svg)
 
-AI小说家是一个基于大语言模型的智能内容生成系统，能够根据用户提供的主题自动生成小说或课程内容。该系统具有完整的Web界面，支持任务队列管理、断点续传、内容预览等功能。
+AI 小说家是一个基于任意 **OpenAI 兼容 API** 的智能内容生成工作台，提供：
 
-## 核心功能
+- **6 套开箱即用的写作模板**（网文爆款 / 严肃文学 / 硬科幻 / 言情 / 悬疑推理 / 自定义）
+- **流式指挥台**——AI 写的时候你实时看，写到一半可以暂停 / 改世界观 / 重写单章
+- **滑动窗口上下文管理**——小说写到第 50 章也不会因为上下文过长崩掉
+- **思维库 + 动态世界观**——每章生成前自动写剧本，生成后自动更新世界观
+- **断点续传**——服务重启 / 网络断了，已生成的章节不会丢
+- **多格式导出**——项目 ZIP、单章 MD / TXT / DOCX
+- **公开秀场链接**——一键分享你的作品给朋友，7 天后自动过期
+- **成本统计**——配价格自动算花了多少钱
+- **中英双语**——所有界面文案都有
 
-### 1. 双模式内容生成
-- **小说模式**：基于世界观设定和章节大纲，运用丰富的文学技巧生成小说内容
-- **课程模式**：根据课程大纲生成结构化的教学内容
+## 截图
 
-### 2. 智能世界观系统
-- 自动生成详细的世界观设定（人物、地点、规则等）
-- 动态更新世界观，随着故事进展添加新信息
-- 为每个章节提供上下文参考，确保故事连贯性
+![创建项目](img/1.png)
+![大纲预览](img/2.png)
+![世界观](img/3.png)
+![作品库](img/4.png)
+![任务队列](img/5.png)
+![AI 写作秀场](img/6.png)
+![Token 统计](img/7.png)
+![指挥台](img/8.png)
 
-### 3. 章节规划系统（思维库）
-- 为每个章节生成详细的执行剧本
-- 包含关键事件、出场人物等要素
-- 跟踪章节生成状态
+## 快速开始
 
-### 4. 任务管理系统
-- 基于队列的任务处理机制
-- 支持任务取消和断点续传
-- 实时任务状态监控
+### 1. 准备 LLM 后端
 
-### 5. 现代化Web界面
-- 响应式设计，支持中英文切换
-- 实时日志显示
-- 项目库管理和内容预览
-- Token使用统计和图表展示
-- AI写作秀场模式（动态文字展示）
+AI 小说家接任何 **OpenAI 兼容的 `/v1/chat/completions` 端点**。下面三种最常见：
 
-## 技术架构
+#### A. 用 vLLM 本地跑模型
 
-### 后端技术栈
-- Python 3.x
-- Flask Web框架
-- Requests库（与LLM API通信）
-- python-docx（文档处理）
-- BeautifulSoup（内容解析）
-
-### 前端技术栈
-- HTML5 + CSS3
-- TailwindCSS（样式框架）
-- Chart.js（数据可视化）
-- Marked.js（Markdown解析）
-
-### AI集成
-- 兼容vLLM API接口
-- 支持自定义模型端点
-- Token统计和用量跟踪
-
-## 项目结构
-
-```
-.
-├── main.py                 # 主应用文件（包含所有功能）
-├── works_library/          # 生成内容存储目录
-│   ├── course/             # 课程内容目录
-│   └── novel/              # 小说内容目录
-│       └── 《作品名称》/     # 具体作品目录
-│           ├── _worldview/ # 世界观设定
-│           ├── _mind_library/ # 章节规划（思维库）
-│           └── 各章节文件.md
-├── token_stats.json        # Token使用统计
-├── README.md              # 英文说明文档
-└── README_ZH.md           # 本中文说明文档
+```bash
+# 推荐：显存 16G+ 能跑 7B 模型，32G+ 能跑 14B
+vllm serve meta-llama/Llama-3-8B-Instruct --port 8000
 ```
 
-## 安装部署
+#### B. 用云端 API（OpenAI / DeepSeek / 智谱 / 通义千问）
 
-### 环境要求
-- Python 3.7+
-- pip包管理器
-- 可访问的LLM API服务（如vLLM部署的模型）
+| 服务 | `AI_NOVEL_LLM_URL` | `AI_NOVEL_MODEL` |
+|---|---|---|
+| OpenAI | `https://api.openai.com/v1/chat/completions` | `gpt-4o-mini` |
+| DeepSeek | `https://api.deepseek.com/v1/chat/completions` | `deepseek-chat` |
+| 智谱 GLM | `https://open.bigmodel.cn/api/paas/v4/chat/completions` | `glm-4-plus` |
+| 通义千问 | `https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions` | `qwen-plus` |
 
-### 安装步骤
+#### C. 用 Ollama 本地
 
-1. 克隆或下载项目代码
-2. 安装依赖包：
-   ```bash
-   pip install python-docx beautifulsoup4 flask requests
-   ```
+Ollama 默认 11434 端口，但它的 chat endpoint 跟 OpenAI 不完全兼容。**推荐用 vLLM 或 LM Studio**（这两个原生 OpenAI 兼容）。
 
-3. 配置LLM API连接参数（在[main.py](file:///d:/GUOSHIYIN/models/ai%E5%B0%8F%E8%AF%B4%E5%AE%B6/main.py)文件中）：
-   ```python
-   VLLM_SERVER_HOST = "your_server_ip"     # 修改为你的服务器IP
-   VLLM_SERVER_PORT = "your_server_port"   # 修改为你的服务器端口
-   SERVED_MODEL_IDENTIFIER = 'your_model_path'  # 修改为你的模型路径
-   ```
+### 2. 安装
 
-### 使用指南
+```bash
+git clone https://github.com/你的用户名/AI_Novel.git
+cd AI_Novel
+pip install -r requirements.txt
+```
 
-### 启动应用
+要求 **Python 3.8 或更高**。
+
+### 3. 配置
+
+所有配置通过**环境变量**传入，**不要改代码**。下面是最小集：
+
+```bash
+# 必填
+export AI_NOVEL_LLM_URL="http://localhost:8000/v1/chat/completions"
+export AI_NOVEL_MODEL="meta-llama/Llama-3-8B-Instruct"
+
+# 如果用云端 API
+export AI_NOVEL_API_KEY="sk-xxxxxxxxxxxx"
+
+# 强烈推荐：填上价格，Token 统计页能算成本
+export AI_NOVEL_PRICE_PROMPT="0.0001"      # 输入价格 / 1K tokens（美元）
+export AI_NOVEL_PRICE_COMPLETION="0.0002"  # 输出价格 / 1K tokens
+export AI_NOVEL_CURRENCY="$"
+```
+
+> Windows PowerShell 把 `export` 换成 `$env:AI_NOVEL_LLM_URL = "..."`。
+
+### 4. 启动
+
 ```bash
 python main.py
 ```
 
-启动成功后，终端将显示：
+启动后：
+
 ```
-==================================================
-AI Content Factory v7.0 (Web UI) Started!
-Please open your browser to http://127.0.0.1:5000
-==================================================
+============================================================
+ AI 小说家 v2.0 (refactored) — Writer's Atelier
+ Open http://127.0.0.1:5000 in your browser.
+============================================================
 ```
 
-访问该地址即可进入操作界面。
+打开浏览器访问 `http://127.0.0.1:5000`。
 
-#### 界面功能说明
+### 5. 第一次写小说
 
-1. **创建项目**：
-   - 输入主题内容
-   - 选择项目类型（小说/课程）
-   - 设置结构参数（章节数、字数等）
-   - 生成并确认大纲
+1. **创建项目**：填写主题（比如"一个关于时间旅行侦探的故事"）→ 选模板（推荐网文爆款）→ 点 **生成大纲**
+2. **确认大纲**：可以编辑大纲。**第一章的标题**决定最终小说名（`书名：xxx`）
+3. 点 **确认并开始生成** → 自动跳到 **指挥台**
+4. 在指挥台看 AI 实时落笔。可以：
+   - 暂停 / 继续
+   - 编辑世界观（侧栏的"编辑"按钮）
+   - 点章节目录的 `↻` 重写某章
+5. 去 **作品库** 看生成的内容，点开任何章节可编辑
+6. 顶部 **↓ ZIP** 一键下载
 
-2. **作品库**：
-   - 查看已生成的项目
-   - 浏览章节内容
-   - 下载ZIP压缩包
+## 完整配置
 
-3. **世界观**：
-   - 查看小说的世界观设定
-   - 包含人物、地点、规则等详细信息
+所有环境变量（**不填就用默认值**）：
 
-4. **思维库**：
-   - 查看各章节的详细规划
-   - 跟踪生成状态
+| 变量 | 默认值 | 说明 |
+|---|---|---|
+| `AI_NOVEL_LLM_URL` | `http://localhost:8000/v1/chat/completions` | LLM 端点 |
+| `AI_NOVEL_MODEL` | `models` | 模型名 |
+| `AI_NOVEL_API_KEY` | （空）| Bearer token，云端 API 必填 |
+| `AI_NOVEL_PRICE_PROMPT` | `0.0` | 输入价格（每 1K tokens）|
+| `AI_NOVEL_PRICE_COMPLETION` | `0.0` | 输出价格（每 1K tokens）|
+| `AI_NOVEL_CURRENCY` | `¥` | 成本显示用的币种符号 |
+| `AI_NOVEL_HOST` | `0.0.0.0` | 监听地址 |
+| `AI_NOVEL_PORT` | `5000` | 监听端口 |
+| `AI_NOVEL_LLM_TIMEOUT` | `600` | 单次 LLM 请求超时（秒）|
+| `AI_NOVEL_STALL_TIMEOUT` | `900` | 任务最长空闲时间（秒），超过自动失败 |
+| `AI_NOVEL_RATE_LIMIT` | `30` | 每 IP 每分钟限速（次）|
+| `AI_NOVEL_PUBLIC_URL` | `http://127.0.0.1:5000` | 分享链接的 base URL |
+| `AI_NOVEL_TLS_VERIFY` | `1` | `0` 表示跳过证书校验（内网代理 / 自签证书）|
+| `WORKS_LIBRARY_PATH_OVERRIDE` | `works_library` | 内容存储目录（备份 = 拷这个目录）|
 
-5. **任务队列**：
-   - 查看当前和历史任务
-   - 取消正在执行的任务
+## 核心功能详解
 
-6. **AI写作秀场**：
-   - 动态展示小说内容
-   - 打字机效果播放
+### 指挥台（最值得用的功能）
 
-7. **Token统计**：
-   - 查看API使用情况
-   - 图表展示每日用量
+跑生成后，**实时看 AI 落笔**。不是看 spinner 干等，是看文字一个 token 一个 token 流出来。
+可以边等边：
 
-## 已完成功能特色
+- **暂停任务**——下班了挂起，明早继续
+- **改世界观**——AI 把主角名字写错了，立刻改回来，下一章立刻用新设定
+- **看思维库**——AI 给当前章节规划的剧情大纲
+- **番茄钟**——写作专注计时（25/5 经典）
 
-1. **断点续传**：系统会自动跳过已生成的章节，支持中断后继续生成
-2. **上下文连贯**：通过摘要机制确保章节间的故事连贯性
-3. **动态世界观**：随着故事发展自动更新世界观设定
-4. **智能规划**：为每个章节生成详细的执行剧本
-5. **多语言支持**：界面支持中英文切换
-6. **实时监控**：Web界面实时显示生成进度和日志
+### 滑动窗口上下文
 
-## 应用场景
+写到第 10、20、50 章的时候，prompt 会越来越长。大多数 LLM 在 4K-32K token 处会出问题。
 
-- 网络小说创作辅助
-- 课程内容快速生成
-- 创意写作灵感激发
-- 教育资源批量制作
-- 个人写作助手工具
+AI 小说家自动管理：
+- **最近 3 章**的摘要完整保留
+- **更早的章节**自动压缩成 200 字的"远期弧线"
+- **世界观**超过 4000 字自动截断头尾
+- **结果**：第 50 章的 prompt 跟第 5 章差不多大，**质量不下降**
+
+### 6 套模板
+
+| 模板 | 字数 | 章节 | 风格 |
+|---|---|---|---|
+| 网文爆款 | 3000 | 30 | 节奏快、爽点密、章末留钩子 |
+| 严肃文学 | 4500 | 12 | 细腻心理、克制叙述、留白 |
+| 硬科幻 | 3500 | 15 | 基于真实科学的推演 |
+| 言情 | 2500 | 20 | 情感张力、慢热、误会 |
+| 悬疑推理 | 3000 | 12 | 公平竞争、层层反转 |
+| 自定义 | 自己填 | 自己填 | 自由 |
+
+### 断点续传
+
+- 服务中途崩了？重启后**自动跳过已生成的章节**继续
+- 网络断了一会儿？**只重试失败的章节**，已生成的不重跑
+- 想重写某章？目录里点 `↻` 按钮，**只重跑那一章**
+
+### 公开秀场链接
+
+写完了想分享给朋友：
+
+1. 作品库 → 选小说 → 顶部 **🔗 分享**
+2. 链接自动复制
+3. 朋友点开看到的是**纯阅读模式**（没有侧栏、没有工具）
+4. **7 天后自动过期**（可改 `AI_NOVEL_LLM_TIMEOUT` 不可，这里是 `_SHARE_TOKEN_TTL`）
+
+### Token 成本
+
+填了 `AI_NOVEL_PRICE_PROMPT` 和 `AI_NOVEL_PRICE_COMPLETION` 之后，**Token 统计页**会显示：
+
+- 当日 / 总计 输入 + 输出 tokens
+- **预估成本**（按你配的价格算）
+
+跑一晚上花多少钱，一目了然。
+
+## 项目结构
+
+```
+AI_Novel/
+├── main.py                     # 入口（13 行）
+├── requirements.txt            # 依赖
+├── README.md                   # 英文文档
+├── README_ZH.md                # 本文件
+├── LICENSE                     # MIT
+├── img/                        # README 截图
+└── app/
+    ├── config.py               # 所有配置（环境变量）
+    ├── routes.py               # HTTP 路由
+    ├── exceptions.py           # 自定义异常
+    ├── utils.py                # 文件 IO / markdown 处理
+    ├── prompts/
+    │   └── templates.py        # 所有 prompt 模板（提示词）
+    ├── services/
+    │   ├── llm.py              # OpenAI 兼容 LLM 客户端
+    │   ├── generator.py        # 业务生成（带上下文管理）
+    │   ├── task.py             # 任务调度
+    │   ├── token_tracker.py    # 用量统计
+    │   └── events.py           # SSE 事件总线
+    ├── static/
+    │   ├── css/app.css         # 样式
+    │   ├── js/                 # 前端逻辑
+    │   └── img/                # UI 资源
+    └── templates/               # Jinja2 模板
+```
+
+要改提示词？编辑 `app/prompts/templates.py`，重启服务生效。
+
+## 常见问题
+
+### Q: 启动后浏览器打开 127.0.0.1:5000 一直转圈？
+
+A: 八成是 LLM 端点没起来或 URL 配错。**看终端日志**或浏览器开发者工具 Network 选项卡。
+
+### Q: 生成的内容质量不好？
+
+A: 三个常见原因：
+1. 模型太弱——7B 模型适合练手，14B+ 才有"网文级"质量
+2. 提示词没匹配——选"网文爆款"模板时 prompt 会被强化
+3. 单章字数太少——建议 ≥ 2000 字
+
+### Q: 写完了可以改 prompt 再重跑吗？
+
+A: 可以。打开 `app/prompts/templates.py` → 改 → 重启服务 → 在作品库点目录里 `↻`。
+
+### Q: 我的内容会被上传到第三方吗？
+
+A: **不会**。内容只走你配的 LLM 端点。所有文件存本地 `works_library/`。
+
+### Q: 怎么备份？
+
+A: 拷 `works_library/` 整个目录就行。**纯静态 markdown 文件**，版本管理友好。
+
+### Q: 我在 Nginx / Caddy 反向代理后面，端口冲突怎么办？
+
+A: 设 `AI_NOVEL_PORT=8080` 改端口。Nginx 配置示例：
+
+```nginx
+location / {
+    proxy_pass http://127.0.0.1:5000;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_buffering off;  # SSE 必须关
+    proxy_http_version 1.1;
+}
+```
+
+### Q: 公司内网代理需要跳过证书校验？
+
+A: 设 `AI_NOVEL_TLS_VERIFY=0`。
+
+### Q: 我想给小说取个更具体的标题？
+
+A: 大纲第一行写成 `书名：xxx`，AI 会用这个做最终小说名。
+
+### Q: 跑着跑着卡死了怎么办？
+
+A: 默认 15 分钟没新章节就自动标失败（可调 `AI_NOVEL_STALL_TIMEOUT`）。失败后去任务队列可以重跑。
 
 ## 注意事项
 
-1. 需要配置可用的LLM API服务
-2. 生成质量取决于所使用模型的性能
-3. 长时间运行建议在服务器环境中部署
-4. 生成的内容仅供参考，使用时请注意版权问题
+- 本项目仅供**学习和个人创作**使用
+- 商用请遵守你所用 LLM 的服务条款
+- 生成内容版权请遵守当地法规
+- 不要用来生成违反法律法规的内容
 
-## 后续优化方向
+## License
 
-1. 增加更多内容类型模板
-2. 支持更多格式的导出（PDF、EPUB等）
-3. 增强用户交互和自定义能力
-4. 添加内容编辑和修改功能
-5. 支持多用户和权限管理
-
-## 💖 支持作者
-
-如果你觉得这个项目对你有帮助，欢迎通过下方二维码赞赏支持作者的持续开发！
-
-![赞赏码](img/dashang.png)
-
-## ⚠️ 免责声明
-
-本软件仅供学习和研究使用。使用者需要：
-
-- 遵守相关法律法规
-- 尊重知识产权
-- 不得用于商业用途
-- 对使用本软件产生的任何后果自行承担责任
-
-⭐ 如果这个项目对你有帮助，请给个Star支持一下！ 💡 有商业化想法？欢迎交流合作，共同探索AI写作的无限可能！
-
-## 截图展示
-
-![截图1](img/1.png)
-![截图2](img/2.png)
-![截图3](img/3.png)
-![截图4](img/4.png)
-![截图5](img/5.png)
-![截图6](img/6.png)
-![截图7](img/7.png)
-![截图8](img/8.png)
+MIT

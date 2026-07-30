@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ project_name }} · 公开秀场</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { background: var(--paper-100); }
+        .share-chapter p { text-indent: 2em; }
+        .share-chapter ul, .share-chapter ol { margin: 0.5em 0 0.5em 2em; }
+        .share-chapter blockquote { border-left: 3px solid var(--vermilion-500); padding-left: 1em; color: var(--ink-500); margin: 1em 0; }
+    </style>
+</head>
+<body>
+<div class="share-page">
+    <h1 id="share-title">{{ project_name }}</h1>
+    <div id="share-chapters"></div>
+    <div class="share-footer">
+        — 完 —
+        <div style="margin-top: 8px;">由 AI 小说家生成 · <a href="/" style="color: var(--vermilion-500);">用 AI 写一个我自己的 →</a></div>
+    </div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<script>
+(async () => {
+    const res = await fetch(`/api/share/{{ token }}/chapters`);
+    if (!res.ok) { document.getElementById('share-chapters').innerHTML = '<p style="text-align:center;">链接已失效</p>'; return; }
+    const data = await res.json();
+    document.title = data.project_name + ' · 公开秀场';
+    const host = document.getElementById('share-chapters');
+    data.chapters.forEach((c, i) => {
+        const div = document.createElement('div');
+        div.className = 'share-chapter';
+        const body = c.content.replace(/^#.*\n/, '').replace(/^##\s*(.*)$/m, '');
+        div.innerHTML = `<h2>${i + 1}. ${escapeHtml(c.name.replace(/\.md$/, '').replace(/^第\d+章-/, ''))}</h2>${marked.parse(body)}`;
+        host.appendChild(div);
+    });
+    function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+})();
+</script>
+</body>
+</html>

@@ -127,5 +127,9 @@ dmypy.json
 Thumbs.db
 
 # Project specific
-works_library/
+works_library/*
+!works_library/.gitkeep
 token_stats.json
+logs/*
+!logs/.gitkeep
+main.py.bak

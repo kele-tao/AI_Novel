@@ -1,345 +1,266 @@
-# AI Novel Writer (AI小说家)
+# AI Novelist
 
-[![Python 3.7+](https://img.shields.io/badge/python-3.7+-blue.svg)](https://www.python.org/downloads/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://opensource.org/licenses/MIT)
-[![Version](https://img.shields.io/badge/version-1.0.0-orange.svg)](VERSION)
+> A workbench for co-writing novels and courseware with any LLM. Live "console" lets you watch AI write token by token, pause, rewrite individual chapters, edit the worldview mid-stream.
 
-## English Version
+![Python](https://img.shields.io/badge/python-3.8%2B-blue.svg)
+![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)
+![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey.svg)
 
-### Project Overview
+AI Novelist is a content-generation workbench for any **OpenAI-compatible API**. Features:
 
-AI Novel Writer is an intelligent writing assistant that can automatically generate novels or course content based on user-provided topics. The system uses large language models to create detailed outlines, generate content with rich literary techniques, and maintain consistency throughout the story via a worldview system.
+- **6 ready-to-use templates** (Web Novel / Literary / Hard Sci-Fi / Romance / Mystery / Custom)
+- **Live Console** — watch the AI write in real time. Pause, edit the worldview, rewrite a single chapter
+- **Sliding-window context** — prompt size stays constant as your novel grows
+- **Mind Library + dynamic Worldview** — AI writes a per-chapter plan, then auto-updates the lore
+- **Resume from interruption** — restart the server / recover from network blips, finished chapters stay
+- **Multi-format export** — project ZIP, per-chapter MD / TXT / DOCX
+- **Public share link** — 7-day auto-expiring URLs
+- **Token cost tracking** — set prices, see how much you spent
+- **Bilingual UI** — Chinese and English
 
-### Key Features
+## Screenshots
 
-1. **Dual Content Generation Modes**:
-   - Novel generation with rich literary techniques
-   - Course content generation for educational materials
+![Creator](img/1.png) ![Outline Preview](img/2.png)
+![Worldview](img/3.png) ![Library](img/4.png)
+![Task Queue](img/5.png) ![AI Showcase](img/6.png)
+![Token Stats](img/7.png) ![Console](img/8.png)
 
-2. **Intelligent Worldview System**:
-   - Automatically generates detailed world settings
-   - Maintains consistency across chapters
-   - Dynamically updates with story progression
+## Quick Start
 
-3. **Advanced Task Management**:
-   - Queue-based task processing
-   - Breakpoint continuation support
-   - Task cancellation capability
+### 1. Pick a backend
 
-4. **Rich UI Interface**:
-   - Modern web-based dashboard
-   - Real-time log monitoring
-   - Content preview and showcase mode
-   - Token usage statistics
+AI Novelist speaks **any OpenAI-compatible `/v1/chat/completions` endpoint**. The three most common paths:
 
-5. **Complete Content Management**:
-   - Project library organization
-   - ZIP archive download
-   - Chapter-by-chapter content generation
+#### A. Local vLLM (recommended for privacy)
 
-### Technical Architecture
+```bash
+# 16 GB VRAM fits 7B models, 32 GB+ fits 14B
+vllm serve meta-llama/Llama-3-8B-Instruct --port 8000
+```
 
-#### Backend Stack
-- Python 3.x
-- Flask Web Framework
-- Requests library (for LLM API communication)
-- python-docx (document processing)
-- BeautifulSoup (content parsing)
+#### B. Cloud APIs
 
-#### Frontend Stack
-- HTML5 + CSS3
-- TailwindCSS (styling framework)
-- Chart.js (data visualization)
-- Marked.js (Markdown parsing)
+| Service | `AI_NOVEL_LLM_URL` | `AI_NOVEL_MODEL` |
+|---|---|---|
+| OpenAI | `https://api.openai.com/v1/chat/completions` | `gpt-4o-mini` |
+| DeepSeek | `https://api.deepseek.com/v1/chat/completions` | `deepseek-chat` |
+| Zhipu GLM | `https://open.bigmodel.cn/api/paas/v4/chat/completions` | `glm-4-plus` |
+| Alibaba Qwen | `https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions` | `qwen-plus` |
 
-#### AI Integration
-- Compatible with vLLM API endpoints
-- Support for custom model endpoints
-- Token statistics and usage tracking
+#### C. Ollama
 
-### Installation
+Ollama's chat endpoint is not 100% OpenAI-compatible. **Use vLLM or LM Studio instead** — both are OpenAI-native.
 
-#### System Requirements
-- Python 3.7+
-- pip package manager
-- Accessible LLM API service (such as vLLM deployed models)
+### 2. Install
 
-#### Installation Steps
+```bash
+git clone https://github.com/yourname/AI_Novel.git
+cd AI_Novel
+pip install -r requirements.txt
+```
 
-1. Clone or download the project code
-2. Install dependencies:
-   ```bash
-   pip install python-docx beautifulsoup4 flask requests
-   ```
+Requires **Python 3.8+**.
 
-3. Configure LLM API connection parameters (in [main.py](file:///d:/GUOSHIYIN/models/ai%E5%B0%8F%E8%AF%B4%E5%AE%B6/main.py)):
-   ```python
-   VLLM_SERVER_HOST = "your_server_ip"     # Modify to your server IP
-   VLLM_SERVER_PORT = "your_server_port"   # Modify to your server port
-   SERVED_MODEL_IDENTIFIER = 'your_model_path'  # Modify to your model path
-   ```
+### 3. Configure
 
-### Usage
+All config goes through **environment variables**. Never edit code. Minimal set:
 
-#### Starting the Application
+```bash
+# Required
+export AI_NOVEL_LLM_URL="http://localhost:8000/v1/chat/completions"
+export AI_NOVEL_MODEL="meta-llama/Llama-3-8B-Instruct"
+
+# If using a cloud API
+export AI_NOVEL_API_KEY="sk-xxxxxxxxxxxx"
+
+# Strongly recommended: enable cost tracking
+export AI_NOVEL_PRICE_PROMPT="0.0001"      # USD per 1K prompt tokens
+export AI_NOVEL_PRICE_COMPLETION="0.0002"  # USD per 1K completion tokens
+export AI_NOVEL_CURRENCY="$"
+```
+
+> On Windows PowerShell, use `$env:AI_NOVEL_LLM_URL = "..."`.
+
+### 4. Run
+
 ```bash
 python main.py
 ```
 
-After successful startup, the terminal will display:
-```
-==================================================
-AI Content Factory v7.0 (Web UI) Started!
-Please open your browser to http://127.0.0.1:5000
-==================================================
-```
+Then open `http://127.0.0.1:5000`.
 
-#### Interface Function Description
+### 5. Write your first novel
 
-1. **Create Project**:
-   - Enter topic content
-   - Select project type (novel/course)
+1. **Create project** — enter topic ("a time-traveling detective"), pick a template, click **Generate outline**
+2. **Confirm outline** — first line `书名：xxx` becomes your book's title
+3. Click **Confirm and start** — auto-jumps to the **Console**
+4. Watch the AI write in real time. You can:
+   - Pause / resume
+   - Edit the worldview (sidebar)
+   - Click `↻` next to any chapter to regenerate just that one
+5. Go to **Library** to read or edit chapters
+6. Hit **↓ ZIP** to download everything
 
-### Screenshots
+## Full configuration
 
-![Screenshot 1](img/1.png)
-![Screenshot 2](img/2.png)
-![Screenshot 3](img/3.png)
-![Screenshot 4](img/4.png)
-![Screenshot 5](img/5.png)
-![Screenshot 6](img/6.png)
-![Screenshot 7](img/7.png)
-![Screenshot 8](img/8.png)
-   - Set structure parameters (number of chapters, word count, etc.)
-   - Generate and confirm outline
+All env vars (defaults shown):
 
-2. **Project Library**:
-   - View generated projects
-   - Browse chapter content
-   - Download ZIP archive
+| Variable | Default | Description |
+|---|---|---|
+| `AI_NOVEL_LLM_URL` | `http://localhost:8000/v1/chat/completions` | LLM endpoint |
+| `AI_NOVEL_MODEL` | `models` | Model name |
+| `AI_NOVEL_API_KEY` | _(empty)_ | Bearer token, required for cloud APIs |
+| `AI_NOVEL_PRICE_PROMPT` | `0.0` | USD per 1K prompt tokens |
+| `AI_NOVEL_PRICE_COMPLETION` | `0.0` | USD per 1K completion tokens |
+| `AI_NOVEL_CURRENCY` | `¥` | Currency symbol for cost display |
+| `AI_NOVEL_HOST` | `0.0.0.0` | Listen address |
+| `AI_NOVEL_PORT` | `5000` | Listen port |
+| `AI_NOVEL_LLM_TIMEOUT` | `600` | LLM HTTP timeout (seconds) |
+| `AI_NOVEL_STALL_TIMEOUT` | `900` | Max idle time before task is marked failed (seconds) |
+| `AI_NOVEL_RATE_LIMIT` | `30` | Per-IP rate limit (requests / minute) |
+| `AI_NOVEL_PUBLIC_URL` | `http://127.0.0.1:5000` | Base URL for share links |
+| `AI_NOVEL_TLS_VERIFY` | `1` | Set to `0` to skip cert verification (self-signed) |
+| `WORKS_LIBRARY_PATH_OVERRIDE` | `works_library` | Where generated content lives. **To back up, just copy this folder.** |
 
-3. **Worldview**:
-   - View novel worldview settings
-   - Includes detailed information on characters, locations, rules, etc.
+## Core concepts
 
-4. **Mind Library**:
-   - View detailed planning for each chapter
-   - Track generation status
+### Console (the killer feature)
 
-5. **Task Queue**:
-   - View current and historical tasks
-   - Cancel running tasks
+While a task is running, the Console shows **the AI's live token stream**. Not a spinner — actual prose, character by character. You can:
 
-6. **AI Writing Showcase**:
-   - Dynamic display of novel content
-   - Typewriter effect playback
+- **Pause** the task and resume later
+- **Edit the worldview** — if the AI misnames the protagonist, fix it once and all subsequent chapters use the new version
+- **Read the mind library** — see the per-chapter plan the AI wrote for itself
+- **Pomodoro timer** — 25/5 focus blocks built in
 
-7. **Token Statistics**:
-   - View API usage
-   - Chart display of daily usage
+### Sliding-window context
 
-### Project Structure
+By chapter 50, naive prompts balloon past the LLM's context window. AI Novelist manages this automatically:
 
-```
-.
-├── main.py                 # Main application file (contains all functions)
-├── works_library/          # Generated content storage directory
-│   ├── course/             # Course content directory
-│   └── novel/              # Novel content directory
-│       └── 《Work Title》/   # Specific work directory
-│           ├── _worldview/ # Worldview settings
-│           ├── _mind_library/ # Chapter planning (mind library)
-│           └── Chapter files.md
-├── token_stats.json        # Token usage statistics
-├── README.md              # English README document
-└── README_ZH.md           # Chinese README document
-```
+- **Most recent 3 chapters** kept as full summaries
+- **Earlier chapters** compressed into a ~200-word "distant arc"
+- **Worldview** truncated head + tail at 4000 chars
+- Result: **chapter 50's prompt is the same size as chapter 5's**
 
-### Application Scenarios
+### The 6 templates
 
-- Online novel creation assistance
-- Rapid course content generation
-- Creative writing inspiration
-- Batch production of educational resources
-- Personal writing assistant tool
+| Template | Words/ch | Chapters | Style |
+|---|---|---|---|
+| Web Novel | 3000 | 30 | Fast-paced, satisfying payoffs, cliff-hanger endings |
+| Literary | 4500 | 12 | Quiet, character-driven, restrained |
+| Hard Sci-Fi | 3500 | 15 | Grounded in real science, parametric detail |
+| Romance | 2500 | 20 | Slow-burn, emotional tension, layered dialogue |
+| Mystery | 3000 | 12 | Fair-play clues, twist-driven payoff |
+| Custom | (you set) | (you set) | Free |
 
-### Notes
+### Resume from interruption
 
-1. Requires configuration of available LLM API service
-2. Generation quality depends on the performance of the model used
-3. Long-term operation is recommended to be deployed in a server environment
-4. Generated content is for reference only, please pay attention to copyright issues when using
+- Server crashed mid-task? On restart, **finished chapters are skipped automatically**.
+- Network blip? **Only the failed chapter retries**; everything before stays.
+- Don't like chapter 7? Click `↻` in the file tree — only that one regenerates.
 
----
+### Public share links
 
-## 中文版本
+1. Library → select novel → top bar **🔗 Share**
+2. Link auto-copies to your clipboard
+3. Friends see a **read-only view** (no sidebar, no tools)
+4. **Auto-expires in 7 days**
 
-### 项目概述
+### Token cost
 
-AI小说家是一个智能写作助手，能够根据用户提供的主题自动生成小说或课程内容。系统使用大语言模型创建详细的大纲，运用丰富的文学技巧生成内容，并通过世界观系统保持故事的一致性。
+Fill in `AI_NOVEL_PRICE_PROMPT` and `AI_NOVEL_PRICE_COMPLETION` and the **Stats** page shows:
 
-### 核心功能
+- Daily + total tokens (input / output)
+- **Estimated cost** in your chosen currency
 
-1. **双重内容生成模式**：
-   - 具有丰富文学技巧的小说生成
-   - 教育材料的课程内容生成
-
-2. **智能世界观系统**：
-   - 自动生成详细的世界设定
-   - 保持章节间的一致性
-   - 随故事进展动态更新
-
-3. **高级任务管理**：
-   - 基于队列的任务处理
-   - 支持断点续传
-   - 任务取消功能
-
-4. **丰富的UI界面**：
-   - 现代化基于Web的仪表板
-   - 实时日志监控
-   - 内容预览和展示模式
-   - Token使用统计
-
-5. **完整的内容管理**：
-   - 项目库组织
-   - ZIP压缩包下载
-   - 章节式内容生成
-
-### 技术架构
-
-#### 后端技术栈
-- Python 3.x
-- Flask Web框架
-- Requests库（与LLM API通信）
-- python-docx（文档处理）
-- BeautifulSoup（内容解析）
-
-#### 前端技术栈
-- HTML5 + CSS3
-- TailwindCSS（样式框架）
-- Chart.js（数据可视化）
-- Marked.js（Markdown解析）
-
-#### AI集成
-- 兼容vLLM API接口
-- 支持自定义模型端点
-- Token统计和用量跟踪
-
-### 安装部署
-
-#### 环境要求
-- Python 3.7+
-- pip包管理器
-- 可访问的LLM API服务（如vLLM部署的模型）
-
-#### 安装步骤
-
-1. 克隆或下载项目代码
-2. 安装依赖包：
-   ```bash
-   pip install python-docx beautifulsoup4 flask requests
-   ```
-
-3. 配置LLM API连接参数（在[main.py](file:///d:/GUOSHIYIN/models/ai%E5%B0%8F%E8%AF%B4%E5%AE%B6/main.py)文件中）：
-   ```python
-   VLLM_SERVER_HOST = "your_server_ip"     # 修改为你的服务器IP
-   VLLM_SERVER_PORT = "your_server_port"   # 修改为你的服务器端口
-   SERVED_MODEL_IDENTIFIER = 'your_model_path'  # 修改为你的模型路径
-   ```
-
-### 使用指南
-
-#### 启动应用
-```bash
-python main.py
-```
-
-启动成功后，终端会显示：
-```
-==================================================
-AI Content Factory v7.0 (Web UI) Started!
-Please open your browser to http://127.0.0.1:5000
-==================================================
-```
-
-#### 界面功能说明
-
-1. **创建项目**：
-   - 输入主题内容
-   - 选择项目类型（小说/课程）
-   - 设置结构参数（章节数、字数等）
-   - 生成并确认大纲
-
-2. **作品库**：
-   - 查看已生成的项目
-   - 浏览章节内容
-   - 下载ZIP压缩包
-
-3. **世界观**：
-   - 查看小说的世界观设定
-   - 包含人物、地点、规则等详细信息
-
-4. **思维库**：
-   - 查看各章节的详细规划
-   - 跟踪生成状态
-
-5. **任务队列**：
-   - 查看当前和历史任务
-   - 取消正在执行的任务
-
-6. **AI写作秀场**：
-   - 动态展示小说内容
-   - 打字机效果播放
-
-7. **Token统计**：
-   - 查看API使用情况
-   - 图表展示每日用量
-
-### 项目结构
+## Project structure
 
 ```
-.
-├── main.py                 # 主应用文件（包含所有功能）
-├── works_library/          # 生成内容存储目录
-│   ├── course/             # 课程内容目录
-│   └── novel/              # 小说内容目录
-│       └── 《作品名称》/     # 具体作品目录
-│           ├── _worldview/ # 世界观设定
-│           ├── _mind_library/ # 章节规划（思维库）
-│           └── 各章节文件.md
-├── token_stats.json        # Token使用统计
-├── README.md              # 英文说明文档
-└── README_ZH.md           # 本中文说明文档
+AI_Novel/
+├── main.py                     # 13-line entry point
+├── requirements.txt            # dependencies
+├── README.md                   # this file
+├── README_ZH.md                # Chinese version
+├── LICENSE                     # MIT
+├── img/                        # README screenshots
+└── app/
+    ├── config.py               # all env-var configuration
+    ├── routes.py               # HTTP routes
+    ├── exceptions.py           # typed exceptions
+    ├── utils.py                # file IO / markdown helpers
+    ├── prompts/
+    │   └── templates.py        # all prompt templates
+    ├── services/
+    │   ├── llm.py              # OpenAI-compatible client
+    │   ├── generator.py        # business logic + context mgmt
+    │   ├── task.py             # task scheduling
+    │   ├── token_tracker.py    # usage counter
+    │   └── events.py           # SSE event bus
+    ├── static/                 # CSS / JS / images
+    └── templates/               # Jinja2
 ```
 
-### 应用场景
+Want to tweak the prompts? Edit `app/prompts/templates.py`, restart the server.
 
-- 网络小说创作辅助
-- 课程内容快速生成
-- 创意写作灵感激发
-- 教育资源批量制作
-- 个人写作助手工具
+## FAQ
 
-### 注意事项
+### The page just spins on first load.
 
-1. 需要配置可用的LLM API服务
-2. 生成质量取决于所使用模型的性能
-3. 长时间运行建议在服务器环境中部署
-4. 生成的内容仅供参考，使用时请注意版权问题
+Check the terminal. 99% of the time the LLM endpoint is unreachable. Look at the log panel on the left.
 
-## 💖 支持作者
+### The output is low quality.
 
-如果你觉得这个项目对你有帮助，欢迎通过下方二维码赞赏支持作者的持续开发！
+Three things to try, in order:
+1. Use a bigger model — 7B is fine for outlines, 14B+ for novel-grade prose
+2. Pick a template — `webnovel` and `literary` add strong style instructions
+3. Use ≥ 2000 words per chapter
 
-![赞赏码](img/dashang.png)
+### Can I edit prompts and rerun?
 
-## ⚠️ 免责声明
+Yes. Edit `app/prompts/templates.py`, restart, then in the library click `↻` next to any chapter.
 
-本软件仅供学习和研究使用。使用者需要：
+### Is my data uploaded anywhere besides my LLM?
 
-- 遵守相关法律法规
-- 尊重知识产权
-- 不得用于商业用途
-- 对使用本软件产生的任何后果自行承担责任
+**No.** All generated content stays in `works_library/` on your machine. Only the LLM endpoint sees it.
 
-⭐ 如果这个项目对你有帮助，请给个Star支持一下！ 💡 有商业化想法？欢迎交流合作，共同探索AI写作的无限可能！
+### How do I back up?
+
+Copy the `works_library/` directory. It's plain markdown.
+
+### How do I put this behind a reverse proxy?
+
+Nginx:
+
+```nginx
+location / {
+    proxy_pass http://127.0.0.1:5000;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_buffering off;  # required for SSE
+    proxy_http_version 1.1;
+}
+```
+
+Or set `AI_NOVEL_PORT=8080` to change the port.
+
+### My company proxy uses a self-signed cert.
+
+`AI_NOVEL_TLS_VERIFY=0`.
+
+### How do I rename the novel?
+
+Make the first line of the outline `书名：xxx`. That's picked up as the final book name.
+
+### A task hangs forever.
+
+Default watchdog: 15 minutes of no progress → task is marked failed. Adjust with `AI_NOVEL_STALL_TIMEOUT`. Failed tasks can be retried from the queue.
+
+## Caveats
+
+- For learning and personal creative use
+- Commercial use must comply with your LLM provider's terms
+- Generated content is **yours** under your local laws; respect copyright
+- Don't generate content that violates applicable law
+
+## License
+
+MIT
