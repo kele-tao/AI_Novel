@@ -79,6 +79,22 @@ def test_export_package_and_missing_task(client, worker):
     assert missing.status_code == 404
 
 
+def test_chapter_export_handles_chinese_title(client):
+    """Non-ASCII filenames must be header-encoded (latin-1 header would crash)."""
+    project = client.post("/api/v1/projects", json={
+        "title": "中文标题测试", "topic": "测试", "chapters": 1}).get_json()
+    chapter_id = client.get(f"/api/v1/projects/{project['id']}/chapters").get_json()["items"][0]["id"]
+    client.patch(f"/api/v1/chapters/{chapter_id}", json={"title": "第一章 雨夜来客"})
+    client.post(f"/api/v1/chapters/{chapter_id}/versions",
+                json={"content_md": "# 第一章 雨夜来客\n\n雨下了一夜。"})
+    for fmt in ("md", "txt", "docx"):
+        response = client.get(f"/api/v1/chapters/{chapter_id}/export?format={fmt}")
+        assert response.status_code == 200, fmt
+        assert response.data, fmt
+    md = client.get(f"/api/v1/chapters/{chapter_id}/export?format=md")
+    assert "filename*=UTF-8" in md.headers["Content-Disposition"]
+
+
 def test_share_link_roundtrip(client):
     project = client.post("/api/v1/projects", json={
         "title": "分享测试", "topic": "测试", "chapters": 1}).get_json()

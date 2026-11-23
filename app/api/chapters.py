@@ -212,6 +212,18 @@ def restore(chapter_id, version_id):
         return ok(_version_view(version, include_content=True), 201)
 
 
+def content_disposition(filename: str) -> str:
+    """RFC 5987 header: non-ASCII filenames must not go into the raw header.
+
+    Werkzeug/WSGI encodes headers as latin-1, so a Chinese chapter title would
+    raise UnicodeEncodeError and kill the connection mid-response.
+    """
+    from urllib.parse import quote
+
+    ascii_fallback = filename.encode("ascii", "replace").decode("ascii").replace("?", "_")
+    return 'attachment; filename="' + ascii_fallback + '"; filename*=UTF-8\'\'' + quote(filename)
+
+
 @api_route("/chapters/<int:chapter_id>/export", ["GET"])
 def export_chapter(chapter_id):
     from flask import Response, send_file
@@ -222,11 +234,12 @@ def export_chapter(chapter_id):
         version_id = _arg("version_id")
         payload, filename, mimetype = ExportService(session).render_chapter(
             chapter, fmt, int(version_id) if version_id else None)
+    disposition = content_disposition(filename)
     if fmt == "docx":
-        return send_file(io.BytesIO(payload), download_name=filename,
-                         as_attachment=True, mimetype=mimetype)
+        return send_file(io.BytesIO(payload), as_attachment=True,
+                         download_name=filename, mimetype=mimetype)
     return Response(payload, mimetype=mimetype,
-                    headers={"Content-Disposition": 'attachment; filename="' + filename + '"'})
+                    headers={"Content-Disposition": disposition})
 
 
 # ------------------------------------------------------------------- review

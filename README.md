@@ -126,7 +126,7 @@ Backup = copy `data/ai_novel.db` (plus `data/exports/`). Legacy
 python -m pytest -q
 ```
 
-33 tests cover: the v1 API contract, version/revision conflict handling, the full
+34 tests cover: the v1 API contract, version/revision conflict handling, the full
 generation pipeline (plan → prose → review → version → bible patch), context assembly
 budgets, empty-rewrite rejection, failure paths that must not write placeholders, the
 durable queue (busy guard, pause/resume/cancel, retry rules, restart recovery,
