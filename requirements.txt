@@ -1,8 +1,22 @@
-# AI 小说家 — Python dependencies
-# Tested with Python 3.8 - 3.12
+# AI Novelist — Python dependencies
+# Tested with Python 3.11 / 3.12. Install with: python -m pip install -r requirements.txt
 
-Flask>=2.3.0
+# --- web ---
+Flask>=3.0,<3.2
+
+# --- persistence ---
+SQLAlchemy>=2.0,<2.1
+
+# --- structured output / request validation ---
+pydantic>=2.7,<3
+
+# --- model transport ---
 requests>=2.31.0
+
+# --- export ---
 python-docx>=0.8.11
 beautifulsoup4>=4.12.0
 Markdown>=3.4.0
+
+# --- tests ---
+pytest>=8.0

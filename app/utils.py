@@ -1,39 +1,34 @@
 """
-Misc helpers: filename sanitization, markdown->docx, atomic file writes.
+Small shared helpers: atomic writes, text metrics, markdown conversion.
 
-atomic_write() guarantees readers never see a half-written file:
-we write to <name>.tmp in the same directory, fsync, then os.replace().
+Deliberately dependency-light so the domain layer can import it without
+pulling in Flask.
 """
+from __future__ import annotations
+
+import hashlib
 import os
 import re
 import tempfile
-from io import BytesIO
+from typing import Iterable
 
-from bs4 import BeautifulSoup
-from docx import Document
-from markdown import markdown as md_lib
-
-
-def sanitize_filename(name: str, max_length: int = 100) -> str:
-    name = re.sub(r"^\d+\.\s*", "", name)
-    name = name.replace("**", "")
-    name = re.sub(r'[\\/*?:"<>|]', "_", name)
-    return name[:max_length]
+_CJK = re.compile(r"[\u4e00-\u9fff]")
+_WORD = re.compile(r"[A-Za-z0-9_]+")
 
 
-def atomic_write_text(path: str, content: str, encoding: str = "utf-8") -> None:
-    """Write text to a temp file in the same dir, fsync, then replace."""
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    # NamedTemporaryFile + delete=False keeps the filename predictable for debugging.
-    fd, tmp_path = tempfile.mkstemp(prefix=".tmp_", dir=os.path.dirname(path))
+def atomic_write_text(path: str | os.PathLike, content: str, encoding: str = "utf-8") -> None:
+    """Write to a sibling temp file, fsync, then atomically replace."""
+    path = os.fspath(path)
+    directory = os.path.dirname(path) or "."
+    os.makedirs(directory, exist_ok=True)
+    fd, tmp_path = tempfile.mkstemp(prefix=".tmp_", dir=directory)
     try:
-        with os.fdopen(fd, "w", encoding=encoding) as f:
-            f.write(content)
-            f.flush()
-            os.fsync(f.fileno())
+        with os.fdopen(fd, "w", encoding=encoding, newline="\n") as handle:
+            handle.write(content)
+            handle.flush()
+            os.fsync(handle.fileno())
         os.replace(tmp_path, path)
     except Exception:
-        # Clean up the half-written temp file.
         if os.path.exists(tmp_path):
             try:
                 os.remove(tmp_path)
@@ -42,45 +37,122 @@ def atomic_write_text(path: str, content: str, encoding: str = "utf-8") -> None:
         raise
 
 
-def is_within_directory(directory: str, target: str) -> bool:
-    """Case-insensitive containment check for Windows + POSIX safety."""
-    abs_dir = os.path.normcase(os.path.abspath(directory))
-    abs_target = os.path.normcase(os.path.abspath(target))
+def atomic_write_bytes(path: str | os.PathLike, payload: bytes) -> None:
+    path = os.fspath(path)
+    directory = os.path.dirname(path) or "."
+    os.makedirs(directory, exist_ok=True)
+    fd, tmp_path = tempfile.mkstemp(prefix=".tmp_", dir=directory)
     try:
-        return os.path.commonpath([abs_target, abs_dir]) == abs_dir
-    except ValueError:
-        # Different drives on Windows — commonpath raises.
-        return False
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(payload)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp_path, path)
+    except Exception:
+        if os.path.exists(tmp_path):
+            try:
+                os.remove(tmp_path)
+            except OSError:
+                pass
+        raise
+
+
+def count_words(text: str) -> int:
+    """Mixed CJK/Latin word count. 1 CJK char = 1 word, latin runs = 1 word each."""
+    if not text:
+        return 0
+    return len(_CJK.findall(text)) + len(_WORD.findall(text))
+
+
+def estimate_tokens(text: str) -> int:
+    """Cheap, dependency-free token estimate (CJK ~1 token/char, latin ~4 chars)."""
+    if not text:
+        return 0
+    cjk = len(_CJK.findall(text))
+    other = max(len(text) - cjk, 0)
+    return int(cjk + other / 3.5) + 1
+
+
+def sha256(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def short_hash(text: str, size: int = 16) -> str:
+    return sha256(text)[:size]
+
+
+def sanitize_filename(name: str, max_length: int = 100) -> str:
+    name = re.sub(r"^\d+[.、]\s*", "", str(name or "")).strip()
+    name = name.replace("**", "").replace("\n", " ")
+    name = re.sub(r'[\\/*?:"><|\r\t]', "_", name)
+    name = re.sub(r"\s+", " ", name).strip(" .")
+    return name[:max_length] or "untitled"
+
+
+def first_line(text: str, fallback: str = "") -> str:
+    for line in (text or "").splitlines():
+        cleaned = line.strip().lstrip("#").strip()
+        if cleaned:
+            return cleaned
+    return fallback
+
+
+def clamp(value: float, low: float, high: float) -> float:
+    return max(low, min(high, value))
+
+
+def chunked(items: Iterable, size: int):
+    batch = []
+    for item in items:
+        batch.append(item)
+        if len(batch) >= size:
+            yield batch
+            batch = []
+    if batch:
+        yield batch
 
 
 def markdown_to_plain_text(md_content: str) -> str:
-    content = re.sub(r"^# .*\n", "", md_content, flags=re.MULTILINE)
-    content = re.sub(r"^## .*\n", "", content, flags=re.MULTILINE)
-    html = md_lib(content)
-    return BeautifulSoup(html, "html.parser").get_text()
+    """Strip markdown syntax without external deps (used by txt export)."""
+    text = re.sub(r"^#{1,6}\s*", "", md_content or "", flags=re.MULTILINE)
+    text = re.sub(r"\*\*(.+?)\*\*", r"\1", text)
+    text = re.sub(r"(?<!\*)\*(?!\*)(.+?)(?<!\*)\*(?!\*)", r"\1", text)
+    text = re.sub(r"!?\[([^\]]*)\]\([^)]*\)", r"\1", text)
+    text = re.sub(r"^>\s?", "", text, flags=re.MULTILINE)
+    text = re.sub(r"^[-*_]\s*$", "", text, flags=re.MULTILINE)
+    return re.sub(r"\n{3,}", "\n\n", text).strip()
 
 
-def markdown_to_docx(md_content: str) -> BytesIO:
-    document = Document()
-    html = md_lib(md_content)
-    soup = BeautifulSoup(html, "html.parser")
-    for element in soup.contents:
-        if not getattr(element, "name", None):
+def markdown_to_html(md_content: str) -> str:
+    """Minimal, dependency-free markdown -> HTML used for the reading view."""
+    import html as _html
+
+    lines = (md_content or "").replace("\r\n", "\n").split("\n")
+    out: list[str] = []
+    paragraph: list[str] = []
+
+    def flush() -> None:
+        if paragraph:
+            body = "<br>".join(_html.escape(x) for x in paragraph)
+            out.append(f"<p>{body}</p>")
+            paragraph.clear()
+
+    for raw in lines:
+        line = raw.rstrip()
+        if not line.strip():
+            flush()
             continue
-        if element.name == "h1":
-            document.add_heading(element.text, level=1)
-        elif element.name == "h2":
-            document.add_heading(element.text, level=2)
-        elif element.name == "h3":
-            document.add_heading(element.text, level=3)
-        elif element.name == "p":
-            document.add_paragraph(element.text)
-        elif element.name in ("ul", "ol"):
-            for li in element.find_all("li"):
-                document.add_paragraph(li.text, style="List Bullet")
-        elif element.name == "pre":
-            document.add_paragraph(element.text)
-    file_stream = BytesIO()
-    document.save(file_stream)
-    file_stream.seek(0)
-    return file_stream
+        if line.startswith("### "):
+            flush(); out.append(f"<h3>{_html.escape(line[4:])}</h3>")
+        elif line.startswith("## "):
+            flush(); out.append(f"<h2>{_html.escape(line[3:])}</h2>")
+        elif line.startswith("# "):
+            flush(); out.append(f"<h1>{_html.escape(line[2:])}</h1>")
+        elif line.startswith("> "):
+            flush(); out.append(f"<blockquote>{_html.escape(line[2:])}</blockquote>")
+        elif line.strip() in ("---", "***"):
+            flush(); out.append("<hr>")
+        else:
+            paragraph.append(line)
+    flush()
+    return "\n".join(out)

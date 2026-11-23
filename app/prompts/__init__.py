@@ -1,5 +1,3 @@
-"""
-Prompt templates, kept as plain Python strings so editors highlight them.
+from . import registry
 
-Edit these freely. Each template receives its placeholders via str.format().
-"""
+__all__ = ["registry"]

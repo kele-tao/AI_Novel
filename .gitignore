@@ -133,3 +133,13 @@ token_stats.json
 logs/*
 !logs/.gitkeep
 main.py.bak
+# 内部 AI 协作文档区：只本地保留，不进入版本库
+ai-docs/
+
+# Runtime data (SQLite database, exports, logs)
+data/
+*.db
+*.db-wal
+*.db-shm
+.pytest_cache/
+__pycache__/
