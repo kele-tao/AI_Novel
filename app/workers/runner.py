@@ -74,8 +74,10 @@ class WorkerRunner:
     def _execute(self, session, service, task: GenerationTask) -> None:
         # make the gateway reachable from step handlers
         from ..domain.errors import AppError
-        steps = list(session.query(TaskStep).filter(TaskStep.task_id == task.id)
-                     .order_by(TaskStep.seq).all())
+        from sqlalchemy import select
+        steps = list(session.execute(
+            select(TaskStep).where(TaskStep.task_id == task.id)
+            .order_by(TaskStep.seq)).scalars())
         total = len(steps)
         done = sum(1 for s in steps if s.status == "done")
         task.progress = {"done": done, "total": total,
@@ -162,12 +164,18 @@ class WorkerRunner:
                                            "message": message[:400]})
         session.commit()
 
-    # ------------------------------------------------------------- control
-    def emit(self, task, event_type: str, payload: dict) -> None:
-        """Step handlers push events through the workspace (worker)."""
-        from ..models import TaskEvent
-        self.db_session().add(TaskEvent(task_id=task.id, project_id=task.project_id,
-                                        event_type=event_type, payload=payload or {}))
+    # ------------------------------------------------------------- helpers
+    def emit(self, task, event_type: str, payload: dict, session=None) -> None:
+        """Record a task event.
 
-    def db_session(self):
-        return self.db.session().__enter__()
+        Callers inside a step must pass `session=` so the event joins the step's
+        transaction; a second connection would deadlock on SQLite's writer lock.
+        """
+        from ..models import TaskEvent
+        event = TaskEvent(task_id=task.id, project_id=task.project_id,
+                          event_type=event_type, payload=payload or {})
+        if session is not None:
+            session.add(event)
+            return
+        with self.db.session() as own:
+            own.add(event)

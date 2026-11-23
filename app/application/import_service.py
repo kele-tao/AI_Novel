@@ -64,6 +64,7 @@ class ImportService:
     # -------------------------------------------------------------- apply
     def import_all(self, source_path: str | None = None, batch_id: int | None = None) -> dict:
         plan = self.scan(source_path)
+        root = self._root(source_path)
         batch = self.session.get(ImportBatch, batch_id) if batch_id else None
         if batch is None:
             batch = ImportBatch(source_kind="works_library", source_path=plan["source"],
@@ -76,9 +77,10 @@ class ImportService:
                 report["skipped"].append({"name": item["name"], "reason": "already_imported",
                                           "project_id": item["imported_project_id"]})
                 continue
-            project = self._import_project(item)
+            project = self._import_project(item, root)
+            report["chapters"] += item.get("chapters", 0)
             report["projects"].append({"name": item["name"], "id": project.id,
-                                       "chapters": report["chapters"]})
+                                       "chapters": item.get("chapters", 0)})
         batch.status = "done"
         batch.report = report
         batch.project_count = len(report["projects"])
@@ -88,18 +90,20 @@ class ImportService:
         log.info("import finished: %s projects, %s chapters", batch.project_count, batch.chapter_count)
         return report
 
-    def _import_project(self, item: dict) -> NovelProject:
+    def _import_project(self, item: dict, root=None) -> NovelProject:
         from .project_service import ProjectService
         service = ProjectService(self.session)
         project = service.create({"title": item["name"], "kind": item["kind"],
                                   "topic": item["name"], "target_chapters": item["chapters"]})
         project.import_source_rel = item["kind"] + "/" + item["name"]
         project.status = "done"
-        root = self.session.info.get("import_root") or self._root(None)
+        root = root or self._root(None)
         folder = root / item["kind"] / item["name"]
-        for index, filename in enumerate(sorted(p.name for p in folder.iterdir()
-                                                if p.is_file() and p.suffix == ".md"), start=1):
-            path = folder / filename
+        chapter_files = sorted(p for p in folder.iterdir()
+                               if p.is_file() and p.suffix == ".md")
+        item["chapters"] = len(chapter_files)
+        for index, path in enumerate(chapter_files, start=1):
+            filename = path.name
             try:
                 content = path.read_text(encoding="utf-8")
             except (OSError, UnicodeDecodeError) as exc:
@@ -113,7 +117,7 @@ class ImportService:
             from ..domain.generation.versioning import commit_version
             commit_version(self.session, chapter=chapter, content=content,
                            source="imported", plan_digest=None)
-            item["chapters"] = item.get("chapters", 0)
+
         self._import_worldview(project, folder)
         return project
 

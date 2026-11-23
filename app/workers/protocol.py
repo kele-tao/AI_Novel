@@ -19,7 +19,16 @@ class StepContext:
     payload: dict = field(default_factory=dict)
 
     def emit(self, event_type: str, payload: dict | None = None) -> None:
-        self.workspace.emit(self.task, event_type, payload or {})
+        """Record a task event in the *same* transaction as the step.
+
+        SQLite allows a single writer; opening a second connection here would
+        deadlock against the step's own write transaction.
+        """
+        from ..models import TaskEvent
+        if self.session is None:  # pragma: no cover - defensive
+            return
+        self.session.add(TaskEvent(task_id=self.task.id, project_id=self.task.project_id,
+                                   event_type=event_type, payload=payload or {}))
 
 
 class StepHandler(Protocol):

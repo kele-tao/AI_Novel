@@ -9,7 +9,7 @@ from sqlalchemy import select
 from ..config import settings
 from ..domain.errors import ErrorCode, NotFoundError
 from ..models import Chapter, ChapterVersion, NovelProject, ShareLink
-from ..textutils import prose_to_html
+from ..textutils import prose_to_html, strip_leading_title
 from .common import api_route, body, db, listed, ok
 
 
@@ -77,7 +77,8 @@ def public_share(token):
             if version is None or not version.content_md:
                 continue
             items.append({"id": chapter.id, "seq": chapter.seq, "title": chapter.title,
-                          "content_html": prose_to_html(version.content_md),
+                          "content_html": prose_to_html(
+                              strip_leading_title(version.content_md, chapter.title)),
                           "word_count": version.word_count})
         return ok({"project": {"title": project.title, "synopsis": project.synopsis,
                                "genre": project.genre},

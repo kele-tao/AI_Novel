@@ -6,8 +6,8 @@ from sqlalchemy import select
 from ..application.bible_service import BibleService
 from ..domain.bible.slice import BibleSlicer
 from ..domain.errors import ErrorCode, NotFoundError, ValidationError
-from ..models import (BibleEntity, BibleForeshadow, BiblePatch, BibleRelation,
-                      BibleTimelineEvent, NovelProject)
+from ..models import (BibleEntity, BibleEntityState, BibleForeshadow, BiblePatch,
+                      BibleRelation, BibleTimelineEvent, NovelProject)
 from .common import api_route, body, db, listed, ok
 
 
@@ -66,11 +66,8 @@ def get_entity(entity_id):
             raise NotFoundError("实体不存在", code=ErrorCode.ENTITY_NOT_FOUND)
         data = _entity_view(entity)
         states = list(session.execute(
-            select(session.get(BibleEntity, entity_id)) if False else
-            __import__("sqlalchemy").select(__import__("app.models", fromlist=["BibleEntityState"]).BibleEntityState)
-            .where(__import__("app.models", fromlist=["BibleEntityState"]).BibleEntityState.entity_id == entity_id)
-            .order_by(__import__("app.models", fromlist=["BibleEntityState"]).BibleEntityState.chapter_seq)
-        ).scalars())
+            select(BibleEntityState).where(BibleEntityState.entity_id == entity_id)
+            .order_by(BibleEntityState.chapter_seq)).scalars())
         data["states"] = [{"chapter_seq": s.chapter_seq, "state": s.state or {},
                            "delta": s.delta or {}, "note": s.note} for s in states]
         relations = list(session.execute(

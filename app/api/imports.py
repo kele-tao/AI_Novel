@@ -4,6 +4,7 @@ from __future__ import annotations
 import os
 
 from flask import send_file
+from sqlalchemy import select
 
 from ..application.export_service import ExportService
 from ..application.generation_service import GenerationService
@@ -38,8 +39,7 @@ def start_import():
 def list_imports():
     with db().session() as session:
         rows = list(session.execute(
-            __import__("sqlalchemy").select(ImportBatch).order_by(ImportBatch.id.desc())
-            .limit(50)).scalars())
+            select(ImportBatch).order_by(ImportBatch.id.desc()).limit(50)).scalars())
         return listed([{"id": b.id, "source_path": b.source_path, "status": b.status,
                         "project_count": b.project_count, "chapter_count": b.chapter_count,
                         "warning_count": b.warning_count,
@@ -75,11 +75,10 @@ def start_export(project_id):
 def download_export(task_id):
     with db().session() as session:
         artifact = session.execute(
-            __import__("sqlalchemy").select(ExportArtifact).where(
-                ExportArtifact.task_id == task_id).order_by(ExportArtifact.id.desc())
-        ).scalars().first()
+            select(ExportArtifact).where(ExportArtifact.task_id == task_id)
+            .order_by(ExportArtifact.id.desc())).scalars().first()
         if artifact is None:
-            raise NotFoundError("导出产物尚未生成，请稍后重试", code=ErrorCode.EXPORT_NOT_READY)
+            raise NotFoundError("导出产物不存在或尚未生成", code=ErrorCode.PROJECT_NOT_FOUND)
         path = artifact.path
         if not os.path.isabs(path):
             from ..config import BASE_DIR

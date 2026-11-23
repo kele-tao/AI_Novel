@@ -11,7 +11,7 @@ from ..domain.context.assembler import ContextAssembler
 from ..domain.errors import ErrorCode, NotFoundError, ValidationError
 from ..domain.generation.versioning import commit_version, diff_versions, restore_version
 from ..models import Chapter, ChapterVersion, NovelProject, ReviewIssue, ReviewRun
-from ..textutils import prose_to_html
+from ..textutils import prose_to_html, strip_leading_title
 from .common import (api_route, body, db, gateway, idempotency_key, listed, ok,
                      pagination)
 
@@ -57,7 +57,8 @@ def get_chapter(chapter_id):
             "project_title": project.title if project else "",
             "word_count": version.word_count if version else 0,
             "content_md": version.content_md if version else "",
-            "content_html": prose_to_html(version.content_md) if version else "",
+            "content_html": (prose_to_html(strip_leading_title(version.content_md, chapter.title))
+                             if version else ""),
             "updated_at": chapter.updated_at.isoformat() if chapter.updated_at else None,
         }
     return ok(data)

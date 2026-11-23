@@ -5,7 +5,9 @@
 import { api } from "../api.js";
 import { el, toast, emptyState, errorState, skeletonLines, tag, statusTag,
          fmtWords, fmtTime, progressBar, confirmDialog, promptDialog, modal } from "../ui.js";
-import { navigate, notify } from "../app.js";
+import { navigate } from "../app.js";
+import { createBiblePanel } from "./studio-bible.js";
+import { createContextPanel } from "./studio-context.js";
 import { waitForTask } from "./creator.js";
 
 const TABS = [
@@ -110,10 +112,10 @@ export async function renderStudio(view, appState) {
     try {
       if (activeTab === "read") await paintReader();
       else if (activeTab === "plan") await paintPlan();
-      else if (activeTab === "bible") await paintBible();
+      else if (activeTab === "bible") await biblePanel.paint();
       else if (activeTab === "versions") await paintVersions();
       else if (activeTab === "review") await paintReview();
-      else if (activeTab === "context") await paintContext();
+      else if (activeTab === "context") await contextPanel.paint();
     } catch (error) {
       panel.innerHTML = "";
       panel.append(errorState(error, paintPanel));
@@ -344,169 +346,6 @@ export async function renderStudio(view, appState) {
     });
   }
 
-  // ----------------------------------------------------------------- bible
-  async function paintBible() {
-    panel.innerHTML = "";
-    const summary = await api.bibleSummary(projectId);
-    const stats = el("div", { class: "stat-grid" }, [
-      stat("实体", summary.entity_total, summary.entity_counts?.character ? "人物 " + summary.entity_counts.character : ""),
-      stat("关系", summary.relation_total, ""),
-      stat("伏笔未回收", summary.foreshadow_open, "共 " + summary.foreshadow_total + " 条"),
-      stat("待裁决补丁", summary.pending_patches, "来自生成后抽取"),
-    ]);
-    panel.append(stats);
-
-    const typeChips = el("div", { class: "chip-list mt-5" });
-    const entityList = el("div", { class: "mt-3" });
-    const types = [["", "全部"], ["character", "人物"], ["location", "地点"], ["item", "物品"],
-                   ["org", "组织"], ["rule", "规则"], ["concept", "概念"]];
-    let activeType = "";
-    const paintChips = () => {
-      typeChips.innerHTML = "";
-      types.forEach(([value, label]) => {
-        typeChips.append(el("button", {
-          class: "chip" + (value === activeType ? " is-active" : ""), text: label,
-          onclick: () => { activeType = value; paintChips(); loadEntities(); },
-        }));
-      });
-    };
-    async function loadEntities() {
-      entityList.innerHTML = "";
-      entityList.append(skeletonLines(4));
-      try {
-        const payload = await api.listEntities(projectId, { entity_type: activeType || undefined, page_size: 100 });
-        entityList.innerHTML = "";
-        if (!payload.items.length) {
-          entityList.append(emptyState({ icon: "✦", title: "还没有 " + (activeType || "") + " 条目",
-            hint: "生成章节后系统会自动抽取设定；也可以手工新增。",
-            action: { label: "新增实体", onClick: addEntity } }));
-          return;
-        }
-        payload.items.forEach((entity) => {
-          entityList.append(el("div", { class: "entity", onclick: () => openEntity(entity) }, [
-            el("div", { class: "entity__mark", text: typeLabel(entity.entity_type) }),
-            el("div", { style: { flex: "1" } }, [
-              el("div", { class: "row" }, [
-                el("span", { class: "entity__name", text: entity.name }),
-                tag(entity.importance === "major" ? "主要" : "次要", entity.importance === "major" ? "seal" : ""),
-                (entity.locked_fields || []).length ? tag("已锁定", "accent") : null,
-              ]),
-              el("p", { class: "entity__summary", text: entity.summary || "（暂无描述）" }),
-            ]),
-          ]));
-        });
-      } catch (error) {
-        entityList.innerHTML = "";
-        entityList.append(errorState(error, loadEntities));
-      }
-    }
-    paintChips();
-    panel.append(el("div", { class: "row mt-5" }, [
-      typeChips,
-      el("div", { class: "spacer" }),
-      el("button", { class: "btn btn--sm", text: "＋ 新增实体", onclick: addEntity }),
-    ]), entityList);
-    await loadEntities();
-
-    // foreshadow ledger
-    const foreshadows = await api.listForeshadows(projectId);
-    const ledger = el("div", { class: "card mt-5" }, [
-      el("div", { class: "row", style: { justifyContent: "space-between" } }, [
-        el("h3", { class: "card__title", style: { margin: "0" }, text: "伏笔账本" }),
-        el("span", { class: "hint", text: "未回收 " + summary.foreshadow_open + " / 已回收 " + summary.foreshadow_paid }),
-      ]),
-    ]);
-    (foreshadows.items || []).forEach((item) => {
-      ledger.append(el("div", { class: "task" }, [
-        el("div", { class: "task__id", text: item.code }),
-        el("div", { class: "task__body" }, [
-          el("div", { class: "task__title", text: item.title }),
-          el("div", { class: "small muted", text: item.description || "" }),
-        ]),
-        tag("计划回收 第" + (item.planned_payoff_chapter_seq || "?") + "章", ""),
-        statusTag(item.status),
-        el("button", { class: "btn btn--sm btn--ghost", text: "标记回收",
-          onclick: async () => {
-            await api.updateForeshadow(item.id, { status: "paid_off" });
-            toast("已标记为回收", "ok");
-            paintPanel();
-          } }),
-      ]));
-    });
-    panel.append(ledger);
-
-    // patches
-    const patches = await api.listPatches(projectId, "pending");
-    if ((patches.items || []).length) {
-      const card = el("div", { class: "card mt-4" }, [
-        el("h3", { class: "card__title", text: "待裁决的圣经补丁（" + patches.items.length + "）" }),
-      ]);
-      patches.items.forEach((patch) => {
-        const payload = patch.payload || {};
-        card.append(el("div", { class: "task" }, [
-          el("div", { class: "task__id", text: "#" + patch.id }),
-          el("div", { class: "task__body" }, [
-            el("div", { class: "task__title", text: "第 " + patch.chapter_id + " 章抽取结果" }),
-            el("div", { class: "small muted", text:
-              (payload.entities || []).length + " 实体 · " +
-              (payload.relations || []).length + " 关系 · " +
-              (payload.foreshadows || []).length + " 伏笔 · " +
-              (payload.timeline || []).length + " 时间线" }),
-          ]),
-          el("button", { class: "btn btn--sm btn--ghost", text: "查看",
-            onclick: () => modal({ title: "补丁 #" + patch.id + " 内容", wide: true,
-              body: el("pre", { class: "mono", style: { whiteSpace: "pre-wrap" },
-                text: JSON.stringify(payload, null, 2) }),
-              actions: [{ label: "关闭", variant: "ghost" }] }) }),
-          el("button", { class: "btn btn--sm btn--primary", text: "应用",
-            onclick: async () => {
-              try { await api.applyPatch(patch.id); toast("已应用", "ok"); paintPanel(); }
-              catch (error) { toast(error.message, "error"); }
-            } }),
-          el("button", { class: "btn btn--sm btn--ghost", text: "拒绝",
-            onclick: async () => { await api.rejectPatch(patch.id); toast("已拒绝", "ok"); paintPanel(); } }),
-        ]));
-      });
-      panel.append(card);
-    }
-  }
-
-  async function addEntity() {
-    const name = await promptDialog({ title: "新增实体", label: "名称" });
-    if (!name) return;
-    const summary = await promptDialog({ title: "新增实体", label: "一句话描述", multiline: true });
-    try {
-      await api.createEntity(projectId, { entity_type: "character", name, summary: summary || "" });
-      toast("已创建", "ok");
-      paintPanel();
-    } catch (error) { toast(error.message, "error"); }
-  }
-
-  function openEntity(entity) {
-    const summary = el("textarea", { class: "textarea", style: { minHeight: "110px" } });
-    summary.value = entity.summary || "";
-    modal({
-      title: entity.name,
-      body: el("div", {}, [
-        el("div", { class: "row" }, [tag(typeLabel(entity.entity_type), "accent"),
-          (entity.locked_fields || []).length ? tag("锁定字段：" + entity.locked_fields.join("、"), "warn") : null]),
-        el("div", { class: "field mt-3" }, [el("label", { class: "label", text: "描述" }), summary]),
-        el("pre", { class: "mono", style: { whiteSpace: "pre-wrap" },
-          text: JSON.stringify(entity.attributes || {}, null, 2) }),
-      ]),
-      actions: [
-        { label: "关闭", variant: "ghost" },
-        { label: "保存", variant: "primary", onClick: async () => {
-          try {
-            await api.updateEntity(entity.id, { summary: summary.value });
-            toast("已保存（字段已锁定，补丁不会覆盖）", "ok");
-            paintPanel();
-          } catch (error) { toast(error.message, "error"); return false; }
-        } },
-      ],
-    });
-  }
-
   // -------------------------------------------------------------- versions
   async function paintVersions() {
     panel.innerHTML = "";
@@ -619,40 +458,6 @@ export async function renderStudio(view, appState) {
     } catch (error) { toast(error.message, "error"); }
   }
 
-  // --------------------------------------------------------------- context
-  async function paintContext() {
-    panel.innerHTML = "";
-    if (!activeChapterId) { panel.append(emptyState({ icon: "⌘", title: "请选择章节" })); return; }
-    const payload = await api.chapterContext(activeChapterId);
-    const sections = payload.stats.sections || {};
-    panel.append(el("div", { class: "banner" }, [
-      el("div", { text: "上下文总 tokens：" + payload.stats.total_tokens + " / 预算 " +
-        payload.stats.budget + "。区段优先级：规划 → 圣经 → 近期全文 → 关键片段检索。" }),
-    ]));
-    panel.append(el("div", { class: "bars mt-4" }, Object.entries(sections).map(([name, meta]) =>
-      el("div", { class: "bar-row" }, [
-        el("div", { class: "small", text: sectionLabel(name) }),
-        el("div", { class: "bar-track" }, [el("i", { style: {
-          width: Math.min(100, Math.round(((meta.tokens || 0) / Math.max(payload.stats.budget, 1)) * 100)) + "%" } })]),
-        el("div", { class: "small muted mono", text: (meta.tokens || 0) + " tk" }),
-      ]))));
-    if ((payload.stats.dropped || []).length) {
-      panel.append(el("div", { class: "banner banner--warn mt-4" }, [
-        el("div", { text: "因预算被淘汰：" + payload.stats.dropped.map((item) =>
-          (item.name || item.section) + "(" + (item.reason || "") + ")").join("、") }),
-      ]));
-    }
-    Object.entries(payload.sections || {}).forEach(([name, text]) => {
-      const pre = el("pre", { class: "mono", style: {
-        whiteSpace: "pre-wrap", background: "var(--paper-2)", padding: "12px",
-        borderRadius: "var(--radius-sm)", maxHeight: "240px", overflow: "auto" } });
-      pre.textContent = text || "（空）";
-      panel.append(el("div", { class: "mt-4" }, [
-        el("div", { class: "label", text: sectionLabel(name) }), pre,
-      ]));
-    });
-  }
-
   // --------------------------------------------------------------- actions
   function firstChapterId(treeData) {
     for (const volume of treeData.volumes || []) {
@@ -730,6 +535,17 @@ export async function renderStudio(view, appState) {
       paintPanel();
     } catch (error) { toast(error.message, "error"); }
   }
+
+  const panelCtx = {
+    get projectId() { return projectId; },
+    get chapterId() { return activeChapterId; },
+    panel,
+    stat,
+    typeLabel,
+    repaint: () => paintPanel(),
+  };
+  const biblePanel = { paint: createBiblePanel(panelCtx) };
+  const contextPanel = { paint: createContextPanel(panelCtx) };
 
   paintToc();
   paintTabs();

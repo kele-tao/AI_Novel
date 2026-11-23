@@ -24,7 +24,7 @@
 - SSE 事件流 `/api/v1/events` + 事件历史，支持 `project_id` 过滤。
 
 ### 前端
-- 单页 53KB `app.js` 拆成 ES 模块：`api.js`、`ui.js`、`app.js`、`views/{creator,library,studio,console,stats}.js`。
+- 单页 53KB `app.js` 拆成 ES 模块：`api.js`、`ui.js`、`app.js`、`views/{creator,library,studio,studio-bible,studio-context,console,stats}.js`。
 - 新设计系统：纸感暖灰配色、衬线标题、统一圆角/阴影/间距/字号阶梯、深浅主题、1440/768/390 三档响应式、可见焦点环、`prefers-reduced-motion` 降级。
 - 移除 marked / chart.js / Google Fonts，完全离线可用。
 - 四态齐全：空态、加载骨架屏、错误态（带错误码与重试）、内容态。

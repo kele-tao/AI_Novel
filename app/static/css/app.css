@@ -385,12 +385,15 @@ a:hover { text-decoration: underline; }
 .tabs {
   display: flex; gap: var(--space-1); padding: 0 var(--space-5);
   border-bottom: 1px solid var(--line); background: var(--paper-0); flex: none;
+  overflow-x: auto; scrollbar-width: none;
 }
+.tabs::-webkit-scrollbar { display: none; }
 .tab {
   padding: var(--space-3) var(--space-3);
   border: 0; background: transparent; cursor: pointer;
   font-family: inherit; font-size: var(--text-sm); color: var(--ink-500);
   border-bottom: 2px solid transparent; margin-bottom: -1px;
+  white-space: nowrap; flex: none;
 }
 .tab:hover { color: var(--ink-900); }
 .tab.is-active { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
@@ -480,7 +483,7 @@ a:hover { text-decoration: underline; }
 .task__title { font-size: var(--text-sm); font-weight: 600; }
 .task__progress { height: 3px; background: var(--paper-2); border-radius: 999px; margin-top: 6px; overflow: hidden; }
 .task__progress > i { display: block; height: 100%; background: var(--accent); transition: width 300ms var(--ease); }
-.console-grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: var(--space-4); align-items: start; }
+.console-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 380px); gap: var(--space-4); align-items: start; }
 .logfeed {
   height: 320px; overflow-y: auto; font-family: var(--font-mono); font-size: 12px;
   background: var(--paper-2); border-radius: var(--radius-sm); padding: var(--space-3);
@@ -622,6 +625,8 @@ a:hover { text-decoration: underline; }
   :root { --text-2xl: 23px; --text-3xl: 28px; }
   .view { padding: var(--space-3); }
   .studio__panel { padding: var(--space-4); }
+  .tabs { padding: 0 var(--space-3); }
+  .prose p { text-indent: 1.5em; }
   .prose { font-size: 16.5px; line-height: 1.95; }
   .modal { padding: var(--space-4); }
   .page-head__title { font-size: var(--text-xl); }
