@@ -1,44 +1,58 @@
 <!DOCTYPE html>
 <html lang="zh-CN" data-theme="light">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{{ project_name }} · 公开秀场</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
-    <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600;700&display=swap" rel="stylesheet">
-    <style>
-        body { background: var(--paper-100); }
-        .share-chapter p { text-indent: 2em; }
-        .share-chapter ul, .share-chapter ol { margin: 0.5em 0 0.5em 2em; }
-        .share-chapter blockquote { border-left: 3px solid var(--vermilion-500); padding-left: 1em; color: var(--ink-500); margin: 1em 0; }
-    </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex">
+  <title>只读分享 · AI Novelist</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+  <style>
+    body { overflow: auto; background: var(--paper-1); }
+    .share-wrap { max-width: 760px; margin: 0 auto; padding: 56px 24px 96px; }
+    .share-head { border-bottom: 1px solid var(--line); padding-bottom: 24px; margin-bottom: 40px; }
+    .share-title { font-family: var(--font-serif); font-size: 34px; margin: 0 0 8px; }
+    .share-chapter { margin-bottom: 64px; }
+    .share-chapter h2 { font-family: var(--font-serif); font-size: 24px; margin: 0 0 20px; }
+  </style>
 </head>
 <body>
-<div class="share-page">
-    <h1 id="share-title">{{ project_name }}</h1>
-    <div id="share-chapters"></div>
-    <div class="share-footer">
-        — 完 —
-        <div style="margin-top: 8px;">由 AI 小说家生成 · <a href="/" style="color: var(--vermilion-500);">用 AI 写一个我自己的 →</a></div>
+  <div class="share-wrap" id="share">
+    <div class="share-head">
+      <h1 class="share-title" id="share-title">加载中…</h1>
+      <p class="muted" id="share-sub">AI Novelist 只读分享</p>
     </div>
-</div>
-<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
-<script>
-(async () => {
-    const res = await fetch(`/api/share/{{ token }}/chapters`);
-    if (!res.ok) { document.getElementById('share-chapters').innerHTML = '<p style="text-align:center;">链接已失效</p>'; return; }
-    const data = await res.json();
-    document.title = data.project_name + ' · 公开秀场';
-    const host = document.getElementById('share-chapters');
-    data.chapters.forEach((c, i) => {
-        const div = document.createElement('div');
-        div.className = 'share-chapter';
-        const body = c.content.replace(/^#.*\n/, '').replace(/^##\s*(.*)$/m, '');
-        div.innerHTML = `<h2>${i + 1}. ${escapeHtml(c.name.replace(/\.md$/, '').replace(/^第\d+章-/, ''))}</h2>${marked.parse(body)}`;
-        host.appendChild(div);
-    });
-    function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
-})();
-</script>
+    <div id="share-body"></div>
+  </div>
+  <script type="module">
+    const token = {{ token|tojson }};
+    const body = document.getElementById("share-body");
+    fetch("/api/v1/public/share/" + encodeURIComponent(token))
+      .then((r) => r.json().then((data) => ({ ok: r.ok, data })))
+      .then(({ ok, data }) => {
+        if (!ok) throw new Error((data.error && data.error.message) || "链接已失效");
+        document.getElementById("share-title").textContent = data.project.title;
+        document.getElementById("share-sub").textContent =
+          (data.project.synopsis || "AI Novelist 只读分享") + " · 共 " + data.chapters.length + " 章";
+        document.title = data.project.title + " · AI Novelist";
+        data.chapters.forEach((chapter) => {
+          const section = document.createElement("section");
+          section.className = "share-chapter";
+          const heading = document.createElement("h2");
+          heading.textContent = chapter.title;
+          const prose = document.createElement("div");
+          prose.className = "prose";
+          prose.innerHTML = chapter.content_html || "";
+          section.append(heading, prose);
+          body.append(section);
+        });
+        if (!data.chapters.length) {
+          body.innerHTML = '<p class="muted">这部作品还没有已完成的章节。</p>';
+        }
+      })
+      .catch((error) => {
+        document.getElementById("share-title").textContent = "链接已失效";
+        document.getElementById("share-sub").textContent = error.message;
+      });
+  </script>
 </body>
 </html>
