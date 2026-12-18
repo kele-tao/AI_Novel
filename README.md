@@ -12,6 +12,8 @@ version so you can roll back.
 
 ## Quick start (no API key needed)
 
+Want to see the workflow before installing Python locally? [Try AI Novelist online in your browser](https://socialistic.ai/en/skill/ai-novel-6bb726?utm_source=github&utm_medium=readme&utm_campaign=20261213-chinese-novel-gen-skill-authors&utm_content=hyperlink) (from premise to story bible, layered outline, and chapter drafting).
+
 ```bash
 python -m pip install -r requirements.txt
 python main.py            # -> http://127.0.0.1:5000
