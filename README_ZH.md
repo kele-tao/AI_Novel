@@ -10,6 +10,8 @@ v3 把生成引擎重做成结构化的长篇写作流水线：故事圣经 → 
 
 ## 快速开始（无需 API Key）
 
+暂不配置本地 Python 环境，也可以先[在浏览器中直接试跑 AI Novelist 创作流程](https://socialistic.ai/zh/skill/ai-novel-6bb726?utm_source=github&utm_medium=readme&utm_campaign=20261213-chinese-novel-gen-skill-authors&utm_content=hyperlink)（输入题材体验故事圣经、分层规划与逐章生成）。
+
 ```bash
 python -m pip install -r requirements.txt
 python main.py            # 打开 http://127.0.0.1:5000
