@@ -8,6 +8,20 @@ version so you can roll back.
 > v3.0 — rebuilt generation engine. The early "prompt + summary sliding window" design
 > that caused character drift and lost foreshadowing is gone.
 
+## Screenshots
+
+Captured from a real local run in mock mode (`img/v3-*.png`, 1440×900).
+
+| Library — stats, status filter | Writing studio — reader |
+|---|---|
+| ![library](img/v3-library.png) | ![studio](img/v3-studio.png) |
+| **Layered plan** | **Story bible & foreshadow ledger** |
+| ![plan](img/v3-plan.png) | ![bible](img/v3-bible.png) |
+| **Review — scores & issue list** | **Task console — queue + live event feed** |
+| ![review](img/v3-review.png) | ![console](img/v3-console.png) |
+| **New work — templates, topic seeds** | **Dark theme** |
+| ![creator](img/v3-creator.png) | ![dark](img/v3-dark.png) |
+
 ---
 
 ## Quick start (no API key needed)
@@ -46,6 +60,9 @@ rewrite) are editable under **用量与设置**, with automatic fallback down th
 | Review | Deterministic checks (beats landing, word count, foreshadow status) plus an LLM consistency/style review that yields a scored, quotable issue list. |
 | Versions | Every generation / rewrite / manual save becomes an immutable version with diff and rollback. Failed generations never write placeholder content. |
 | Durable queue | Tasks and steps live in the database with leases, heartbeats and restart recovery; a crashed run resumes at the first unfinished step. |
+| Live events | Every persisted task event (queue, steps, plan / context / prose / version / review / bible) is pushed over SSE. The task console replays the event history first, then appends live events without a page reload. |
+| Workbench UI | Library with aggregate stats, status filters and `/` search; studio reader with previous / next chapter, `[` `]` shortcuts and a persisted font size; plan, bible, versions, review and context tabs; runnable task controls. |
+| Project lifecycle | `draft → planning → writing → done` is derived from the chapters actually written; adding a chapter to a finished work moves it back to `writing`. |
 | Export | Per-chapter md / txt / docx, whole-project zip, and read-only share links. |
 | Legacy import | Existing `works_library/` markdown works can be imported and continue to be read, edited and exported. |
 
@@ -78,6 +95,7 @@ app/
   workers/              runner, step protocol, recovery
   static/js/            ES modules: api, ui, app shell, views/*
   static/css/app.css    design system (paper palette, serif display type)
+img/                    README screenshots captured from a real local run
 tests/                  pytest: API contract, pipeline, queue, bible, planning
 ```
 
@@ -126,11 +144,13 @@ Backup = copy `data/ai_novel.db` (plus `data/exports/`). Legacy
 python -m pytest -q
 ```
 
-34 tests cover: the v1 API contract, version/revision conflict handling, the full
+37 tests cover: the v1 API contract, version/revision conflict handling, the full
 generation pipeline (plan → prose → review → version → bible patch), context assembly
 budgets, empty-rewrite rejection, failure paths that must not write placeholders, the
 durable queue (busy guard, pause/resume/cancel, retry rules, restart recovery,
-idempotency keys), bible merge locking and relevance slicing, and planning edits.
+idempotency keys), bible merge locking and relevance slicing, planning edits, the
+project status lifecycle (`planning → writing → done`) and the SSE bridge that mirrors
+inserted task events to live subscribers.
 
 ## Known limitations
 

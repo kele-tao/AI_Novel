@@ -157,7 +157,7 @@ export function connectEvents(onEvent) {
   ["task_queued", "task_started", "task_progress", "step_done", "task_done",
    "task_failed", "task_paused", "task_resumed", "task_cancelled", "task_recovered",
    "plan_ready", "context_ready", "prose_ready", "version_committed",
-   "review_done", "bible_patch_ready"].forEach((type) => {
+   "review_done", "bible_patch_ready", "bible_patch_applied"].forEach((type) => {
     source.addEventListener(type, (event) => {
       try { onEvent(type, JSON.parse(event.data)); } catch { /* ignore malformed frame */ }
     });

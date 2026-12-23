@@ -11,11 +11,41 @@ import logging
 
 from sqlalchemy import select
 
-from ...models import Chapter, ChapterSegment, ChapterVersion
+from ...models import Chapter, ChapterSegment, ChapterVersion, NovelProject
 from ...models.base import now_utc
 from ...utils import count_words, estimate_tokens, short_hash
 
 log = logging.getLogger(__name__)
+
+WRITTEN_STATUSES = ("ready", "reviewed")
+
+
+def sync_project_progress(session, project_id: int) -> str | None:
+    """Advance the project status from the chapters actually written.
+
+    Every content commit (generate / rewrite / manual save / restore) goes
+    through ``commit_version``, so the aggregate status is refreshed here:
+    some chapters written -> ``writing``; all chapters written -> ``done``.
+    A chapter added later pulls a finished project back to ``writing``.
+    """
+    project = session.get(NovelProject, project_id)
+    if project is None or project.deleted_at is not None:
+        return None
+    chapters = list(session.execute(
+        select(Chapter).where(Chapter.project_id == project_id,
+                              Chapter.deleted_at.is_(None))).scalars())
+    if not chapters:
+        return project.status
+    written = sum(1 for chapter in chapters if chapter.status in WRITTEN_STATUSES)
+    if written == 0:
+        return project.status
+    new_status = "done" if written == len(chapters) else "writing"
+    if project.status != new_status:
+        log.info("project %s status %s -> %s (%s/%s chapters)",
+                 project.id, project.status, new_status, written, len(chapters))
+        project.status = new_status
+    project.updated_at = now_utc()
+    return new_status
 
 
 def next_version_no(session, chapter_id: int) -> int:
@@ -89,6 +119,7 @@ def commit_version(session, *, chapter: Chapter, content: str, source: str = "ge
     chapter.status = "ready"
     chapter.last_error_code = None
     chapter.updated_at = now_utc()
+    sync_project_progress(session, chapter.project_id)
     log.info("chapter %s committed version %s (%s chars)", chapter.id, version.version_no, len(content))
     return version
 

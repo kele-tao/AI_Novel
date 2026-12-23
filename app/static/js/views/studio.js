@@ -19,6 +19,25 @@ const TABS = [
   { id: "context", label: "上下文" },
 ];
 
+// Reader font size: persisted per browser, applied through the --read-size CSS variable.
+const READ_FONT_KEY = "ai-novel-read-font";
+const READ_FONT_DEFAULT = 18;
+const READ_FONT_MIN = 15;
+const READ_FONT_MAX = 24;
+
+function readStoredFont() {
+  const value = Number(localStorage.getItem(READ_FONT_KEY));
+  return Number.isFinite(value) && value >= READ_FONT_MIN && value <= READ_FONT_MAX
+    ? value : READ_FONT_DEFAULT;
+}
+
+export function applyReadFont(size) {
+  const clamped = Math.min(READ_FONT_MAX, Math.max(READ_FONT_MIN, size));
+  document.documentElement.style.setProperty("--read-size", clamped + "px");
+  localStorage.setItem(READ_FONT_KEY, String(clamped));
+  return clamped;
+}
+
 export async function renderStudio(view, appState) {
   const params = appState.route.params || {};
   const projectId = Number(params.id || appState.currentProject?.id || 0);
@@ -30,29 +49,42 @@ export async function renderStudio(view, appState) {
     return () => {};
   }
 
+  applyReadFont(readStoredFont());
+
   const project = await api.getProject(projectId);
   const tree = await api.projectTree(projectId);
   appState.currentProject = project;
 
   let activeChapterId = Number(params.chapter || 0) || firstChapterId(tree);
   let activeTab = params.tab || "read";
+  let readFont = readStoredFont();
 
   const toc = el("div", { class: "toc" });
   const panel = el("div", { class: "studio__panel" });
   const tabsBar = el("div", { class: "tabs" });
+  const sideStats = el("div", { class: "row mt-2" });
+  const sideBar = el("div", { class: "mt-2" });
   const sideHead = el("div", { class: "studio__side-head" }, [
     el("div", { class: "studio__side-title", text: project.title }),
-    el("div", { class: "row mt-2" }, [
-      tag((tree.written_chapters || 0) + "/" + (tree.total_chapters || 0) + " 章", "accent"),
-      tag(fmtWords(tree.total_words || 0), ""),
-    ]),
+    sideStats,
+    sideBar,
     el("div", { class: "row mt-2", style: { gap: "6px" } }, [
       el("button", { class: "btn btn--sm btn--primary", text: "连续写作",
         onclick: () => startWriting() }),
       el("button", { class: "btn btn--sm", text: "写下一章",
-        onclick: () => generateCurrent() }),
+        onclick: () => writeNext() }),
     ]),
   ]);
+
+  function paintSideStats() {
+    sideStats.innerHTML = "";
+    sideStats.append(
+      tag((tree.written_chapters || 0) + "/" + (tree.total_chapters || 0) + " 章", "accent"),
+      tag(fmtWords(tree.total_words || 0), ""),
+    );
+    sideBar.innerHTML = "";
+    sideBar.append(progressBar(tree.written_chapters || 0, tree.total_chapters || 1));
+  }
 
   view.append(el("div", { class: "studio" }, [
     el("aside", { class: "studio__side" }, [sideHead, toc]),
@@ -60,6 +92,7 @@ export async function renderStudio(view, appState) {
   ]));
 
   function paintToc() {
+    paintSideStats();
     toc.innerHTML = "";
     const volumes = tree.volumes || [];
     const addChapter = (chapter) => {
@@ -144,8 +177,39 @@ export async function renderStudio(view, appState) {
     const editor = el("textarea", { class: "textarea hide", style: { minHeight: "420px" } });
     editor.value = detail.content_md || "";
 
+    const list = flatChapters();
+    const index = list.findIndex((item) => item.id === activeChapterId);
+    const prev = index > 0 ? list[index - 1] : null;
+    const next = index >= 0 && index < list.length - 1 ? list[index + 1] : null;
+    const fontValue = el("span", { class: "font-ctl__val", text: readFont + "px" });
+    const changeFont = (delta) => {
+      readFont = applyReadFont(readFont + delta);
+      fontValue.textContent = readFont + "px";
+    };
+    const nav = el("div", { class: "reader__nav" }, [
+      el("button", {
+        class: "btn btn--sm btn--ghost", text: "‹ 上一章", disabled: !prev,
+        title: prev ? "上一章：" + prev.title + "（快捷键 [）" : "已是第一章",
+        onclick: () => prev && selectChapter(prev.id),
+      }),
+      el("span", { class: "reader__eyebrow",
+        text: "第 " + detail.seq + " 章 · 共 " + (tree.total_chapters || list.length) + " 章" }),
+      el("button", {
+        class: "btn btn--sm btn--ghost", text: "下一章 ›", disabled: !next,
+        title: next ? "下一章：" + next.title + "（快捷键 ]）" : "已是最后一章",
+        onclick: () => next && selectChapter(next.id),
+      }),
+      el("div", { class: "spacer" }),
+      el("div", { class: "font-ctl", role: "group", "aria-label": "正文字号" }, [
+        el("button", { class: "font-ctl__btn", text: "A−", title: "减小字号",
+          "aria-label": "减小字号", onclick: () => changeFont(-1) }),
+        fontValue,
+        el("button", { class: "font-ctl__btn", text: "A+", title: "增大字号",
+          "aria-label": "增大字号", onclick: () => changeFont(1) }),
+      ]),
+    ]);
+
     const head = el("div", { class: "reader__head" }, [
-      el("div", { class: "reader__eyebrow", text: "第 " + detail.seq + " 章" }),
       el("h2", { class: "reader__title", text: stripSeqPrefix(detail.title, detail.seq) }),
       el("div", { class: "reader__meta" }, [
         tag(fmtWords(detail.word_count), "accent"),
@@ -185,7 +249,7 @@ export async function renderStudio(view, appState) {
       }
     });
 
-    article.append(head, contentBox, editor, el("div", { class: "reader__actions" }, [
+    article.append(nav, head, contentBox, editor, el("div", { class: "reader__actions" }, [
       el("button", { class: "btn btn--sm btn--primary", text: "生成本章", onclick: () => generateCurrent() }),
       el("button", { class: "btn btn--sm", text: "局部重写", onclick: () => rewriteCurrent() }),
       editBtn, saveBtn, cancelBtn,
@@ -459,19 +523,44 @@ export async function renderStudio(view, appState) {
   }
 
   // --------------------------------------------------------------- actions
-  function firstChapterId(treeData) {
-    for (const volume of treeData.volumes || []) {
-      if ((volume.chapters || []).length) return volume.chapters[0].id;
-    }
-    const orphan = treeData.orphan_chapters || [];
-    return orphan.length ? orphan[0].id : 0;
+  function flatChapters() {
+    const ordered = [];
+    (tree.volumes || []).forEach((volume) => {
+      (volume.chapters || []).forEach((chapter) => ordered.push(chapter));
+    });
+    (tree.orphan_chapters || []).forEach((chapter) => ordered.push(chapter));
+    return ordered;
+  }
+
+  function firstChapterId() {
+    const ordered = flatChapters();
+    return ordered.length ? ordered[0].id : 0;
   }
 
   function selectChapter(chapterId) {
     activeChapterId = chapterId;
+    if (activeTab !== "read") {
+      activeTab = "read";
+      paintTabs();
+    }
     paintToc();
     paintPanel();
+    panel.scrollTop = 0;
   }
+
+  function onReaderKey(event) {
+    if (event.key !== "[" && event.key !== "]") return;
+    const tag = (event.target.tagName || "").toLowerCase();
+    if (tag === "input" || tag === "textarea" || event.target.isContentEditable) return;
+    const ordered = flatChapters();
+    const index = ordered.findIndex((chapter) => chapter.id === activeChapterId);
+    if (index < 0) return;
+    const target = event.key === "[" ? ordered[index - 1] : ordered[index + 1];
+    if (!target) return;
+    event.preventDefault();
+    selectChapter(target.id);
+  }
+  document.addEventListener("keydown", onReaderKey);
 
   async function refreshTree() {
     const fresh = await api.projectTree(projectId);
@@ -496,6 +585,25 @@ export async function renderStudio(view, appState) {
       toast("已开始连续写作，可在任务控制台查看进度", "ok");
       navigate("console", { id: task.task_id });
     } catch (error) { toast(error.message, "error"); }
+  }
+
+  async function writeNext() {
+    const ordered = flatChapters();
+    const index = ordered.findIndex((chapter) => chapter.id === activeChapterId);
+    const after = index >= 0 ? ordered.slice(index + 1) : ordered;
+    const target = after.find((chapter) => !chapter.has_content)
+      || ordered.find((chapter) => !chapter.has_content);
+    if (!target) {
+      toast("全部章节都已写完；可在选中章节后点「生成本章」重写", "info", 5000);
+      return;
+    }
+    activeChapterId = target.id;
+    if (activeTab !== "read") {
+      activeTab = "read";
+      paintTabs();
+    }
+    paintToc();
+    await generateCurrent();
   }
 
   async function generateCurrent() {
@@ -551,7 +659,7 @@ export async function renderStudio(view, appState) {
   paintTabs();
   await paintPanel();
 
-  return () => { /* no timers */ };
+  return () => { document.removeEventListener("keydown", onReaderKey); };
 }
 
 // ------------------------------------------------------------------ helpers

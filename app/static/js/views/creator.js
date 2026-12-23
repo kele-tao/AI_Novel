@@ -32,10 +32,9 @@ export async function renderCreator(view, appState) {
       const name = template.name?.zh || template.id;
       const desc = template.description?.zh || "";
       const card = el("button", {
-        class: "project-card",
-        style: { textAlign: "left", cursor: "pointer",
-                 borderColor: active ? "var(--accent)" : "",
-                 background: active ? "var(--accent-soft)" : "" },
+        class: "project-card" + (active ? " is-selected" : ""),
+        style: { textAlign: "left", cursor: "pointer" },
+        "aria-pressed": active ? "true" : "false",
         onclick: () => {
           selectedTemplate = template;
           wordCount.value = template.word_count || wordCount.value;
@@ -62,7 +61,7 @@ export async function renderCreator(view, appState) {
   const outlineArea = el("textarea", { class: "textarea", style: { minHeight: "260px" } });
 
   const generateBtn = el("button", { class: "btn btn--primary btn--lg btn--block" }, ["生成全书总纲"]);
-  const startBtn = el("button", { class: "btn btn--lg btn--block", disabled: true }, ["确认并开始写作"]);
+  const startBtn = el("button", { class: "btn btn--primary btn--lg btn--block mt-4", disabled: true }, ["确认并开始写作"]);
 
   generateBtn.addEventListener("click", async () => {
     const topic = topicInput.value.trim();
@@ -119,6 +118,7 @@ export async function renderCreator(view, appState) {
           el("button", { class: "btn btn--sm btn--ghost", text: "打开写作台",
             onclick: () => navigate("studio", { id: projectId }) }),
         ]),
+        startBtn,
       );
       outlineArea.value = outlineDraft;
       startBtn.disabled = false;
@@ -173,7 +173,6 @@ export async function renderCreator(view, appState) {
         generateBtn,
       ]),
       el("div", { class: "mt-5" }, [previewCard]),
-      el("div", { class: "mt-5" }, [startBtn]),
     ]),
   );
 

@@ -61,7 +61,7 @@ class GenerationService:
         if count:
             pending = pending[:count]
         if not pending:
-            raise ConflictError("没有需要生成的章节（可勾选强制重生成）",
+            raise ConflictError("没有需要生成的章节（可在写作台选中章节后点「生成本章」重写）",
                                 code=ErrorCode.PLAN_INCOMPLETE)
         steps = [("chapter_generate", c.id) for c in pending]
         task = self.tasks.enqueue(project=project, task_type="write",

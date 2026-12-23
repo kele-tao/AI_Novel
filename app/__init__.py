@@ -59,7 +59,6 @@ def create_app(*, start_worker: bool = True, db_url: str | None = None) -> Flask
 
     _register_pages(app)
     _register_error_handlers(app)
-    _register_sse_bridge(app)
     logging.getLogger("app").info(
         "AI Novelist %s started (mode=%s, mock=%s, db=%s)",
         settings.version, settings.mode, settings.mock_mode, database.url)
@@ -108,16 +107,6 @@ def _register_error_handlers(app: Flask) -> None:
         log.exception("unhandled error")
         return jsonify({"error": {"code": "INTERNAL_ERROR",
                                   "message": "服务器内部错误：" + str(exc)[:300]}}), 500
-
-
-# --------------------------------------------------------------- SSE bridge
-def _register_sse_bridge(app: Flask) -> None:
-    """Publish task events to the in-process SSE hub after each request."""
-    from .api.events import hub
-
-    @app.teardown_request
-    def _teardown(_exc):  # pragma: no cover - pure plumbing
-        return None
 
 
 __all__ = ["create_app"]

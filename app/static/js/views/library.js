@@ -1,9 +1,14 @@
-/** Library: project cards, search, import legacy works, export & share. */
+/** Library: overview stats, status filters, project cards, search, import legacy works, export & share. */
 import { api } from "../api.js";
 import { el, toast, emptyState, errorState, skeletonCards, fmtWords, fmtTime,
-         statusTag, confirmDialog, modal, promptDialog } from "../ui.js";
+         statusTag, confirmDialog, modal } from "../ui.js";
 import { navigate } from "../app.js";
 import { waitForTask } from "./creator.js";
+
+const STATUS_FILTERS = [
+  ["", "全部"], ["draft", "草稿"], ["planning", "规划中"],
+  ["writing", "写作中"], ["done", "已完成"],
+];
 
 export async function renderLibrary(view, appState) {
   const head = el("div", { class: "page-head" }, [
@@ -18,21 +23,66 @@ export async function renderLibrary(view, appState) {
       ]),
     ]),
   ]);
-  const search = el("input", { class: "input", placeholder: "搜索标题…", style: { maxWidth: "320px" } });
+
+  const statsBox = el("div", { class: "stat-grid" });
+  const search = el("input", {
+    class: "input", placeholder: "搜索标题…（按 / 聚焦）", style: { maxWidth: "320px" },
+    "aria-label": "搜索作品标题",
+  });
+  const filterBox = el("div", { class: "chip-list mt-4", "aria-label": "按状态筛选" });
   const grid = el("div", { class: "projects mt-5" });
-  const body = el("div", { class: "page-body" }, [el("div", { class: "row" }, [search]), grid]);
+  const body = el("div", { class: "page-body" }, [
+    statsBox,
+    el("div", { class: "row mt-5" }, [search]),
+    filterBox,
+    grid,
+  ]);
   view.append(head, body);
 
   let cache = [];
+  let activeStatus = "";
+
+  function paintStats() {
+    const total = cache.length;
+    const words = cache.reduce((sum, item) => sum + (item.word_count || 0), 0);
+    const done = cache.filter((item) => item.status === "done").length;
+    const writing = cache.filter((item) => item.status === "writing").length;
+    statsBox.innerHTML = "";
+    statsBox.append(
+      statCell("作品", String(total), total ? "本地数据库" : "还没有作品"),
+      statCell("累计字数", fmtWords(words), "当前版本正文字数合计"),
+      statCell("已完稿", String(done), done ? "全部章节已写完" : "暂无完稿作品"),
+      statCell("写作中", String(writing), writing ? "有章节在写" : "暂无进行中"),
+    );
+  }
+
+  function paintFilters() {
+    filterBox.innerHTML = "";
+    STATUS_FILTERS.forEach(([value, label]) => {
+      const count = value ? cache.filter((item) => item.status === value).length : cache.length;
+      filterBox.append(el("button", {
+        class: "chip" + (value === activeStatus ? " is-active" : ""),
+        text: label + (count ? "  " + count : ""),
+        onclick: () => { activeStatus = value; paintFilters(); paint(); },
+      }));
+    });
+  }
+
   const paint = () => {
     const keyword = search.value.trim().toLowerCase();
-    const items = cache.filter((p) => !keyword || (p.title || "").toLowerCase().includes(keyword));
+    const items = cache
+      .filter((project) => !keyword || (project.title || "").toLowerCase().includes(keyword))
+      .filter((project) => !activeStatus || project.status === activeStatus)
+      .sort((a, b) => new Date(b.updated_at || 0) - new Date(a.updated_at || 0));
     grid.innerHTML = "";
     if (!items.length) {
+      const filtered = cache.length > 0;
       grid.append(emptyState({
-        icon: "📖", title: cache.length ? "没有匹配的作品" : "还没有作品",
-        hint: cache.length ? "换个关键词试试" : "从一个题材开始，让 AI 写出第一稿；也可以导入旧版 works_library。",
-        action: cache.length ? null : { label: "新建作品", onClick: () => navigate("creator") },
+        icon: "📖", title: filtered ? "没有匹配的作品" : "还没有作品",
+        hint: filtered ? "换个关键词，或切回「全部」状态筛选。" : "从一个题材开始，让 AI 写出第一稿；也可以导入旧版 works_library。",
+        action: filtered
+          ? { label: "查看全部作品", onClick: () => { search.value = ""; activeStatus = ""; paintFilters(); paint(); } }
+          : { label: "新建作品", onClick: () => navigate("creator") },
       }));
       return;
     }
@@ -46,6 +96,8 @@ export async function renderLibrary(view, appState) {
     try {
       const payload = await api.listProjects({ page_size: 100 });
       cache = payload.items || [];
+      paintStats();
+      paintFilters();
       paint();
     } catch (error) {
       grid.innerHTML = "";
@@ -57,7 +109,7 @@ export async function renderLibrary(view, appState) {
     const total = project.chapter_count || project.target_chapters || 0;
     const written = project.written_count || 0;
     const percent = total ? Math.round((written / total) * 100) : 0;
-    return el("article", { class: "project-card", onclick: () => navigate("studio", { id: project.id }) }, [
+    return el("article", { class: "project-card", title: project.title, onclick: () => navigate("studio", { id: project.id }) }, [
       el("div", { class: "row", style: { justifyContent: "space-between" } }, [
         el("h3", { class: "project-card__title", text: project.title }),
         statusTag(project.status),
@@ -124,22 +176,8 @@ export async function renderLibrary(view, appState) {
   }
 
   async function openImport() {
-    let plan = null;
     const panel = el("div", {}, [el("p", { class: "small muted", text: "扫描 works_library/ 目录中的旧版 Markdown 作品。" })]);
     const result = el("div", { class: "mt-3" });
-    const runButton = el("button", {
-      class: "btn btn--primary", text: "开始导入", disabled: true,
-      onclick: async () => {
-        try {
-          const report = await api.runImport(null);
-          toast("已导入 " + (report.report.projects || []).length + " 部作品", "ok");
-          dialog.close();
-          load();
-        } catch (error) {
-          toast("导入失败：" + error.message, "error");
-        }
-      },
-    });
     const dialog = modal({
       title: "导入旧版作品",
       body: el("div", {}, [panel, result]),
@@ -156,13 +194,13 @@ export async function renderLibrary(view, appState) {
       wide: true,
     });
     try {
-      plan = await api.scanImports(null);
+      const plan = await api.scanImports(null);
       result.innerHTML = "";
       if (!plan.projects.length) {
         result.append(el("div", { class: "banner banner--warn" }, [
           el("div", { text: "没有发现可导入的作品。可在 works_library/novel/<作品名>/ 下放置 Markdown 章节后重试。" }),
         ]));
-        return;
+        return dialog;
       }
       result.append(el("div", { class: "small muted", text: "发现 " + plan.projects.length + " 部作品：" }));
       plan.projects.forEach((item) => result.append(el("div", { class: "task" }, [
@@ -180,6 +218,25 @@ export async function renderLibrary(view, appState) {
     return dialog;
   }
 
+  function onLibraryKey(event) {
+    const tagName = (event.target.tagName || "").toLowerCase();
+    if (tagName === "input" || tagName === "textarea" || event.target.isContentEditable) return;
+    if (event.key === "/") {
+      event.preventDefault();
+      search.focus();
+      search.select();
+    }
+  }
+  document.addEventListener("keydown", onLibraryKey);
+
   await load();
-  return () => { /* nothing to clean */ };
+  return () => { document.removeEventListener("keydown", onLibraryKey); };
+}
+
+function statCell(label, value, hint) {
+  return el("div", { class: "stat" }, [
+    el("div", { class: "stat__label", text: label }),
+    el("div", { class: "stat__value", text: value }),
+    el("div", { class: "stat__hint", text: hint }),
+  ]);
 }

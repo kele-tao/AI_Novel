@@ -155,6 +155,9 @@ class ProjectService:
                           target_words=target_words or project.target_words or settings.default_word_count)
         self.session.add(chapter)
         self.session.flush()
+        # 给已完成的作品新增章节后，进度不再是 100%，状态回到「写作中」
+        from ..domain.generation.versioning import sync_project_progress
+        sync_project_progress(self.session, project.id)
         return chapter
 
     def add_volume(self, project: NovelProject, *, title: str, **fields) -> Volume:

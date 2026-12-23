@@ -9,40 +9,11 @@ import time
 from flask import Response, current_app, request, stream_with_context
 from sqlalchemy import select
 
+from ..infrastructure.event_bus import hub
 from ..models import TaskEvent
 from .common import api_route, db, listed, ok
 
 log = logging.getLogger("app.events")
-
-
-class EventHub:
-    """In-process fan-out. Payloads are also persisted so reconnects can replay."""
-
-    def __init__(self):
-        self._subs: dict[str, queue.Queue] = {}
-        self._lock = __import__("threading").Lock()
-
-    def subscribe(self, sub_id: str) -> queue.Queue:
-        q: queue.Queue = queue.Queue(maxsize=500)
-        with self._lock:
-            self._subs[sub_id] = q
-        return q
-
-    def unsubscribe(self, sub_id: str) -> None:
-        with self._lock:
-            self._subs.pop(sub_id, None)
-
-    def publish(self, payload: dict) -> None:
-        with self._lock:
-            targets = list(self._subs.values())
-        for q in targets:
-            try:
-                q.put_nowait(payload)
-            except queue.Full:
-                pass
-
-
-hub = EventHub()
 
 
 @api_route("/events", ["GET"])

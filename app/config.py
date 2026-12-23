@@ -40,7 +40,7 @@ def _env_float(name: str, default: float) -> float:
 class Settings:
     # --- runtime / deployment ------------------------------------------------
     app_name: str = "AI Novelist"
-    version: str = "3.0.0"
+    version: str = "3.1.0"
     mode: str = field(default_factory=lambda: os.environ.get("AI_NOVEL_MODE", "private"))
     secret_key: str = field(default_factory=lambda: os.environ.get("AI_NOVEL_SECRET", "dev-secret-key"))
     data_dir: Path = field(default_factory=lambda: Path(os.environ.get("AI_NOVEL_DATA_DIR", "data")))

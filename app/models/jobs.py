@@ -5,8 +5,10 @@ from datetime import date, datetime
 
 from sqlalchemy import (BigInteger, Boolean, Date, DateTime, Float, ForeignKey,
                         Integer, String, Text, UniqueConstraint)
+from sqlalchemy import event as sa_event
 from sqlalchemy.orm import Mapped, mapped_column
 
+from ..infrastructure.event_bus import publish_task_event
 from .base import Base, JSONType, TimestampMixin
 
 
@@ -61,6 +63,12 @@ class TaskEvent(Base, TimestampMixin):
     project_id: Mapped[int | None] = mapped_column(Integer, index=True)
     event_type: Mapped[str] = mapped_column(String(48), nullable=False)
     payload: Mapped[dict | None] = mapped_column(JSONType)
+
+
+@sa_event.listens_for(TaskEvent, "after_insert")
+def _broadcast_task_event(_mapper, _connection, target) -> None:
+    """任务事件一落库就推给 SSE 订阅者，实时流与事件历史同源。"""
+    publish_task_event(target)
 
 
 class LLMCallLog(Base, TimestampMixin):

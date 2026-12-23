@@ -106,6 +106,33 @@ def test_rewrite_creates_new_version(client, worker, project):
     assert versions[0]["source"] == "rewritten"
 
 
+def test_project_status_follows_writing_progress(client, worker, project):
+    """作品状态由已写章节数驱动：大纲后规划中 → 写了一部分写作中 → 全部写完已完成。"""
+    _run(client, worker, client.post(f"/api/v1/projects/{project['id']}/outline/generate",
+                                     json={"chapters": 2}).get_json()["task_id"])
+    assert client.get(f"/api/v1/projects/{project['id']}").get_json()["status"] == "planning"
+
+    _run(client, worker, client.post(f"/api/v1/projects/{project['id']}/write",
+                                     json={"count": 1}).get_json()["task_id"])
+    assert client.get(f"/api/v1/projects/{project['id']}").get_json()["status"] == "writing"
+
+    _run(client, worker, client.post(f"/api/v1/projects/{project['id']}/write",
+                                     json={"force": False}).get_json()["task_id"])
+    detail = client.get(f"/api/v1/projects/{project['id']}").get_json()
+    assert detail["status"] == "done"
+    assert detail["written_count"] == detail["chapter_count"]
+
+    # 新增一章后，已完成的作品应回到「写作中」；补上正文后再次回到「已完成」
+    created = client.post(f"/api/v1/projects/{project['id']}/chapters", json={"title": "番外"})
+    assert created.status_code == 201
+    chapter_id = created.get_json()["id"]
+    assert client.get(f"/api/v1/projects/{project['id']}").get_json()["status"] == "writing"
+    saved = client.post(f"/api/v1/chapters/{chapter_id}/versions",
+                        json={"content_md": "番外正文。\n\n这是一段补充内容。"})
+    assert saved.status_code == 201
+    assert client.get(f"/api/v1/projects/{project['id']}").get_json()["status"] == "done"
+
+
 def test_empty_instruction_rejected(client, project):
     chapter_id = client.get(f"/api/v1/projects/{project['id']}/chapters").get_json()["items"][0]["id"]
     response = client.post(f"/api/v1/chapters/{chapter_id}/rewrite", json={"instruction": "  "})

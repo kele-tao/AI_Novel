@@ -17,6 +17,7 @@ export const state = {
   currentProject: null,
   currentChapterId: null,
   tasks: [],
+  events: [],
   route: { name: "library", params: {} },
   listeners: new Set(),
 };
@@ -145,9 +146,10 @@ function showShortcuts() {
   modal({
     title: "键盘快捷键",
     body: el("div", { style: { lineHeight: "2" }, html:
-      "<div><kbd>g</kbd> <kbd>l</kbd> 作品库 · <kbd>g</kbd> <kbd>c</kbd> 新建 · <kbd>g</kbd> <kbd>t</kbd> 任务</div>" +
-      "<div><kbd>?</kbd> 快捷键 · <kbd>Esc</kbd> 关闭弹窗</div>" +
-      "<div><kbd>Ctrl</kbd>+<kbd>Enter</kbd> 提交表单 · <kbd>d</kbd> 切换深浅色</div>" }),
+      "<div><kbd>g</kbd> <kbd>l</kbd> 作品库 · <kbd>g</kbd> <kbd>c</kbd> 新建 · <kbd>g</kbd> <kbd>s</kbd> 写作台 · <kbd>g</kbd> <kbd>t</kbd> 任务</div>" +
+      "<div><kbd>?</kbd> 快捷键 · <kbd>Esc</kbd> 关闭弹窗 · <kbd>d</kbd> 切换深浅色</div>" +
+      "<div><kbd>[</kbd> / <kbd>]</kbd> 写作台上一章 / 下一章 · <kbd>/</kbd> 聚焦作品搜索</div>" +
+      "<div><kbd>Ctrl</kbd>+<kbd>Enter</kbd> 提交表单</div>" }),
     actions: [{ label: "知道了", variant: "primary" }],
   });
 }
@@ -171,7 +173,11 @@ function updateChrome() {
       studio: "工作台 / 写作台", console: "工作台 / 任务控制台",
       stats: "工作台 / 用量与设置",
     };
-    crumb.textContent = map[state.route.name] || "";
+    let label = map[state.route.name] || "";
+    if (state.route.name === "studio" && state.currentProject?.title) {
+      label += " / 《" + state.currentProject.title + "》";
+    }
+    crumb.textContent = label;
   }
   const text = $("#status-text");
   const dot = $("#status-dot");
@@ -211,6 +217,9 @@ async function handleRoute() {
 // ------------------------------------------------------------------- events
 function wireEvents() {
   connectEvents((type, payload) => {
+    // Keep a bounded ring buffer so views (task console) can render the real feed.
+    state.events.push({ type, payload: payload || {}, at: Date.now() });
+    if (state.events.length > 200) state.events.splice(0, state.events.length - 200);
     if (type === "task_done" || type === "task_failed") {
       refreshHealth();
       notify("task");
